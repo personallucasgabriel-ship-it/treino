@@ -257,7 +257,7 @@ function historico(nome, N){
     const series = [];
     Object.keys(P.reg).forEach(L => { for (let k = 1; k <= 9; k++){ const row = (P.reg[L]||[])[linhaReg(w,k)]; if (!row || nomeDaLinha(row) !== nome.trim()) continue;
       for (let s = 0; s < 5; s++){ const r = lerPlanilha(row[1+2*s]), q = lerPlanilha(row[2+2*s]), p = lerPlanilha(row[COL_PSE+1+s]);
-        if (r !== "" && r > 0) series.push({reps: r, kg: q === "" ? 0 : q, s, pse: p !== "" && p >= 0 && p <= 10 ? p : ""}); } } });
+        if (r !== "" && r > 0) series.push({reps: r, kg: q === "" ? 0 : q, s, t: L + k, pse: p !== "" && p >= 0 && p <= 10 ? p : ""}); } } });
     if (series.length) semanas.push({semana: w, series});
   }
   return semanas;
@@ -265,46 +265,53 @@ function historico(nome, N){
 function anterior(nome, N){ const h = historico(nome, N); if (!h.length) return null;
   const u = h[h.length-1], porSerie = []; u.series.forEach(x => { if (porSerie[x.s] == null) porSerie[x.s] = x; });
   return {semana: u.semana, series: porSerie}; }
-function recorde(d, k, ex){ // melhor marca desta semana contra todas as anteriores (regra em recordeDe)
+function recorde(d, k, ex){ // recorde de hoje neste exercício contra todas as semanas anteriores (regras em recordeDe e recordeSemCarga)
   const h = historico(ex.nome, semanaN); if (!h.length) return null;
   const antes = h.flatMap(x => x.series), agora = [], ant = anterior(ex.nome, semanaN);
   for (let s = 1; s <= ex.series; s++){ const r = reps(d,k,s), q = kg(d,k,s), a = ant && ant.series[s-1];
     if (confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa)) continue;   // número suspeito não vira recorde
     if (r !== "" && r > 0) agora.push({reps: r, kg: q === "" ? 0 : q}); }
-  const rec = recordeDe(agora, antes);
-  return rec ? {tipo: rec.tipo, texto: textoRecorde(rec)} : null;
+  const forca = recordeDe(agora, antes), semCarga = recordeSemCarga(totalDe(agora), somasDosTreinos(h));
+  const textos = [forca, semCarga].filter(Boolean).map(textoRecorde);
+  return textos.length ? {forca, semCarga, textos, texto: textos.join("\n🏆 ")} : null;
 }
-// Recordes: a mesma regra no app do treinador, no servidor (Treinador.gs) e no relatório (historico.py).
-// 1) Força: com séries de até 10 repetições (a estimativa só vale até 10), a força estimada para 1 RM da melhor série
+// Recordes (pedido do criador, 02/12/2026: só o de força, fácil de o aluno entender, com a exceção do exercício sem carga).
+// A mesma regra no app do treinador, no servidor (Treinador.gs) e no relatório e no painel (historico.py).
+// 1) Força: com séries de até 12 repetições (REPS_FORCA), a força estimada para 1 RM da melhor série
 //    (Epley: kg × (1 + reps/30)) passa a melhor de antes. O texto mostra "força estimada para 1 RM" (pedido do criador, 19/11/2026).
-// 2) Sem isso: uma série que nenhuma de antes igualou (carga e reps iguais ou maiores) e que supera alguma de antes.
+//    Até 01/12/2026 eram 10: quem fez 60 kg × 12 e depois 70 kg × 10 não ganhava recorde.
+// 2) Exercício sem carga (barra fixa, abdominal), onde a força não dá para calcular: a soma das repetições do treino passa a
+//    maior soma de um treino de antes também sem carga. Até 02/12/2026 havia também os recordes de "carga" e de "repetições"
+//    e, por um dia, o de "peso total" (repetições × carga somadas), que o criador tirou para ficar mais simples.
+const REPS_FORCA = 12;
 function recordeDe(agora, antes){
-  agora = agora.filter(x => x.reps > 0); antes = antes.filter(x => x.reps > 0);
+  const vale = x => x.reps > 0 && x.kg > 0 && x.reps <= REPS_FORCA;
+  agora = agora.filter(vale); antes = antes.filter(vale);
   if (!agora.length || !antes.length) return null;
   const e1 = x => x.kg * (1 + x.reps / 30);
-  const a10 = agora.filter(x => x.kg > 0 && x.reps <= 10), p10 = antes.filter(x => x.kg > 0 && x.reps <= 10);
-  if (a10.length && p10.length){
-    const m = a10.reduce((b,x) => e1(x) > e1(b) ? x : b), pm = Math.max(...p10.map(e1));
-    if (e1(m) > pm + 1e-9) return {tipo: "forca", kg: m.kg, reps: m.reps, e1: e1(m), antes: pm};
-  }
-  let melhor = null;
-  agora.forEach(x => {
-    if (antes.some(p => p.kg >= x.kg && p.reps >= x.reps)) return;
-    if (!antes.some(p => x.kg >= p.kg && x.reps >= p.reps)) return;
-    if (!melhor || x.kg > melhor.kg || (x.kg === melhor.kg && x.reps > melhor.reps)) melhor = x;
-  });
-  if (!melhor) return null;
-  const pmax = Math.max(...antes.map(p => p.kg));
-  if (melhor.kg > pmax) return {tipo: "carga", kg: melhor.kg, reps: melhor.reps, antes: pmax};
-  const ref = antes.filter(p => p.kg >= melhor.kg).reduce((b,p) => p.reps > b.reps ? p : b);
-  return {tipo: "reps", kg: melhor.kg, reps: melhor.reps, antes: ref.reps, antesKg: ref.kg};
+  const m = agora.reduce((b,x) => e1(x) > e1(b) ? x : b), pm = Math.max(...antes.map(e1));
+  return e1(m) > pm + 1e-9 ? {tipo: "forca", kg: m.kg, reps: m.reps, e1: e1(m), antes: pm} : null;
+}
+function totalDe(series){ // soma de um treino: kg = repetições × carga, reps = repetições
+  return series.reduce((t,x) => x.reps > 0 ? {kg: t.kg + x.reps * (x.kg || 0), reps: t.reps + x.reps} : t, {kg: 0, reps: 0});
+}
+function somasDosTreinos(h){ // h = historico(): a soma de cada treino (semana, aba e linha) com o exercício
+  const g = {}; h.forEach(x => x.series.forEach(y => { const c = x.semana + "|" + y.t; (g[c] || (g[c] = [])).push(y); }));
+  return Object.values(g).map(totalDe);
+}
+function recordeSemCarga(agora, antes){ // agora = totalDe do treino de hoje; antes = as somas dos treinos de antes
+  antes = antes.filter(t => t.reps > 0 && !(t.kg > 0));   // só os treinos de antes também sem carga
+  if (!agora || !(agora.reps > 0) || agora.kg > 0 || !antes.length) return null;
+  const pr = Math.max(...antes.map(t => t.reps));
+  return agora.reps > pr ? {tipo: "reps", reps: agora.reps, antes: pr} : null;
+}
+function avisoRecorde(textos){ // aviso curto na tela ("🏆 Recorde de força!"); o detalhe fica no cartão amarelo
+  return "🏆 Recorde de " + textos.map(t => t.split(":")[0].replace(/^Recorde de /, "")).join(" e de ") + "!";
 }
 function textoRecorde(r){
   const f1 = n => String(Math.round(n * 10) / 10).replace(".", ",");
   if (r.tipo === "forca") return `Recorde de força: ${fmt(r.kg)} kg × ${r.reps} (força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`;
-  if (r.tipo === "carga") return `Recorde de carga: ${fmt(r.kg)} kg × ${r.reps} (antes ${fmt(r.antes)} kg)`;
-  if (r.kg > 0) return `Recorde de repetições: ${r.reps} com ${fmt(r.kg)} kg (antes ${r.antes}${r.antesKg !== r.kg ? ` com ${fmt(r.antesKg)} kg` : ""})`;
-  return `Recorde de repetições: ${r.reps} (antes ${r.antes})`;
+  return `Recorde de repetições no total: ${r.reps} somando as séries (antes ${r.antes})`;
 }
 // dica do treinador: a desta semana ou, se não tiver, a mais recente de antes no mesmo exercício
 function dicaEx(d, k, nome){
@@ -538,9 +545,9 @@ function digitou(inp){
     row[m[4] === "r" ? 2*s-1 : 2*s] = v === "" ? "" : fmt(v);
     $(`ex-${n}-${k}`).classList.toggle("ok", exOk(d,k,ex));
     $(`cf-${n}-${k}-${s}`).textContent = confereSerie(d,n,k,s);
-    const antes = $(`rec-${n}-${k}`).hidden, rec = recorde(d,k,ex);
-    $(`rec-${n}-${k}`).hidden = !rec; $(`rec-${n}-${k}`).textContent = rec ? "🏆 " + rec.texto : "";
-    if (rec && antes){ aviso("🏆 " + rec.texto); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
+    const el = $(`rec-${n}-${k}`), antes = el.hidden ? 0 : (el.textContent.match(/🏆/g) || []).length, rec = recorde(d,k,ex);
+    el.hidden = !rec; el.textContent = rec ? "🏆 " + rec.texto : "";
+    if (rec && rec.textos.length > antes){ aviso(avisoRecorde(rec.textos)); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
     enfileirar(opTreino(d));
   }
   if (c){ const ch = semanaN+"|"+d.dia; const o = P.cardio[ch] || (P.cardio[ch] = {minutos:"", bpm:"", recado:""});
@@ -605,12 +612,9 @@ async function compartilharStory(d){
 async function figurinhas(d){
   try { await Promise.all(["900 150px Archivo", "800 60px Archivo", "600 34px Inter"].map(f => document.fonts.load(f))); } catch(e){}
   let logo = null; try { logo = await carregarImg("icons/logo-horizontal.svg"); } catch(e){}
-  // melhor série de cada exercício com recorde hoje
+  // cada exercício com recorde de força hoje: a série do recorde (o de repetições no total, sem carga, não vira figurinha; pedido do criador, 02/12/2026)
   const recs = [];
-  d.exercicios.forEach((ex,i) => { const k = i+1; if (!recorde(d,k,ex)) return; let m = null;
-    for (let s = 1; s <= ex.series; s++){ const r = reps(d,k,s), q = kg(d,k,s) || 0; if (r === "" || !(r > 0)) continue;
-      if (!m || q > m.kg || (q === m.kg && r > m.reps)) m = {kg: q, reps: r}; }
-    if (m) recs.push({nome: ex.nome.trim(), ...m}); });
+  d.exercicios.forEach((ex,i) => { const rec = recorde(d,i+1,ex); if (rec && rec.forca) recs.push({nome: ex.nome.trim(), kg: rec.forca.kg, reps: rec.forca.reps}); });
   const ops = [{nome: "Marca", desenho: g => figMarca(g, logo)}];
   const feitos = d.exercicios.filter((ex,i) => { for (let s = 1; s <= ex.series; s++) if (reps(d,i+1,s) !== "") return true; return false; }).map(ex => ex.nome.trim());
   if (feitos.length) ops.push({nome: "Exercícios", desenho: g => figLista(g, logo, d.treino ? `TREINO ${d.treino}` : "TREINO DE HOJE", feitos)});
@@ -685,7 +689,7 @@ function figRecorde(g, logo, r, qtd){
   while (g.measureText(nome).width > 960 && fs > 44){ fs -= 2; g.font = `800 ${fs}px Archivo, Arial`; }
   while (g.measureText(nome).width > 960 && nome.length > 4) nome = nome.slice(0, -2).trimEnd() + "…";
   g.fillText(nome, 540, 190);
-  g.fillStyle = "#FFD60A"; g.font = "900 140px Archivo, Arial"; g.fillText(r.kg ? `${fmt(r.kg)} KG × ${r.reps}` : `${r.reps} REPS`, 540, 350);
+  g.fillStyle = "#FFD60A"; g.font = "900 140px Archivo, Arial"; g.fillText(`${fmt(r.kg)} KG × ${r.reps}`, 540, 350);
   g.fillStyle = "rgba(250,250,250,.6)"; g.fillRect(440, 410, 200, 3);
   marcaFig(g, logo, 500, 640);
 }
@@ -888,18 +892,22 @@ function treinosDaSemana(w){
     for (let k = 1; k <= 9; k++){ const row = reg[linhaReg(w,k)]; if (row) for (let s = 0; s < 5; s++) if (lerPlanilha(row[1+2*s]) > 0){ feitos++; return; } } });
   return {prev, feitos};
 }
-// números do ciclo: melhor série de cada exercício por semana, recordes (mesma regra de recordeDe), volume, treinos e sequência
+// números do ciclo: melhor série de cada exercício por semana, recordes (mesmas regras de recordeDe e recordeSemCarga), volume, treinos e sequência
 function estatisticas(){
-  const ex = {}, antes = {}, recs = [], volSem = {}; let volume = 0;
+  const ex = {}, antes = {}, somasAntes = {}, recs = [], volSem = {}; let volume = 0;
   for (let w = 1; w <= 12; w++){
-    const daSem = {};
+    const daSem = {}, somas = {};
     Object.keys(P.reg).forEach(L => { for (let k = 1; k <= 9; k++){ const row = (P.reg[L]||[])[linhaReg(w,k)], nome = nomeDaLinha(row); if (!nome) continue;
+      const doTreino = [];
       for (let s = 0; s < 5; s++){ const r = lerPlanilha(row[1+2*s]), q = lerPlanilha(row[2+2*s]); if (!(r > 0)) continue; const kgv = q === "" ? 0 : q;
-        (daSem[nome] || (daSem[nome] = [])).push({reps: r, kg: kgv}); volume += r * kgv; volSem[w] = (volSem[w] || 0) + r * kgv; } } });
+        (daSem[nome] || (daSem[nome] = [])).push({reps: r, kg: kgv}); doTreino.push({reps: r, kg: kgv}); volume += r * kgv; volSem[w] = (volSem[w] || 0) + r * kgv; }
+      if (doTreino.length) (somas[nome] || (somas[nome] = [])).push(totalDe(doTreino)); } });
     Object.keys(daSem).forEach(n => { const lst = daSem[n], e = ex[n] || (ex[n] = {nome: n, semanas: {}});
       e.semanas[w] = lst.reduce((b,x) => x.kg > b.kg || (x.kg === b.kg && x.reps > b.reps) ? x : b);
       const r = recordeDe(lst, antes[n] || []); if (r) recs.push({semana: w, exercicio: n, texto: textoRecorde(r)});
-      antes[n] = (antes[n] || []).concat(lst); });
+      const melhor = (somas[n] || []).filter(t => !(t.kg > 0)).reduce((b,t) => !b || t.reps > b.reps ? t : b, null);   // o melhor treino sem carga da semana
+      const rs = recordeSemCarga(melhor, somasAntes[n] || []); if (rs) recs.push({semana: w, exercicio: n, texto: textoRecorde(rs)});
+      antes[n] = (antes[n] || []).concat(lst); somasAntes[n] = (somasAntes[n] || []).concat(somas[n] || []); });
   }
   const total = totalSemanas(), wa = semanaHoje(), sem = [];
   for (let w = 1; w <= total; w++) sem.push({semana: w, ...treinosDaSemana(w)});

@@ -868,7 +868,7 @@ function historico(nome, N){
     const series = [];
     Object.keys(P.reg).forEach(L => { for (let k = 1; k <= 9; k++){ const row = (P.reg[L]||[])[linhaReg(w,k)]; if (!row || nomeDaLinha(row) !== nome.trim()) continue;
       for (let s = 0; s < 5; s++){ const r = lerPlanilha(row[1+2*s]), q = lerPlanilha(row[2+2*s]), p = lerPlanilha(row[COL_PSE+1+s]);
-        if (r !== "" && r > 0) series.push({reps: r, kg: q === "" ? 0 : q, s, pse: p !== "" && p >= 0 && p <= 10 ? p : ""}); } } });
+        if (r !== "" && r > 0) series.push({reps: r, kg: q === "" ? 0 : q, s, t: L + k, pse: p !== "" && p >= 0 && p <= 10 ? p : ""}); } } });
     if (series.length) semanas.push({semana: w, series});
   }
   return semanas;
@@ -890,42 +890,45 @@ function recorde(d, k, ex){
   for (let s = 1; s <= ex.series; s++){ const r = reps(d,k,s), q = kg(d,k,s), a = ant && ant.series[s-1];
     if (confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa)) continue;
     if (r !== "" && r > 0) agora.push({reps: r, kg: q === "" ? 0 : q}); }
-  const rec = recordeDe(agora, antes);
-  return rec ? textoRecorde(rec) : null;
+  const textos = [recordeDe(agora, antes), recordeSemCarga(totalDe(agora), somasDosTreinos(h))].filter(Boolean).map(textoRecorde);
+  return textos.length ? textos.join("\n🏆 ") : null;
 }
-// Recordes: a mesma regra no app do treinador, no servidor (Treinador.gs) e no relatório (historico.py).
-// 1) Força: com séries de até 10 repetições (a estimativa só vale até 10), a força estimada para 1 RM da melhor série
+// Recordes (pedido do criador, 02/12/2026: só o de força, fácil de o aluno entender, com a exceção do exercício sem carga).
+// A mesma regra no app do aluno, no servidor (Treinador.gs) e no relatório e no painel (historico.py).
+// 1) Força: com séries de até 12 repetições (REPS_FORCA), a força estimada para 1 RM da melhor série
 //    (Epley: kg × (1 + reps/30)) passa a melhor de antes. O texto mostra "força estimada para 1 RM" (pedido do criador, 19/11/2026).
-// 2) Sem isso: uma série que nenhuma de antes igualou (carga e reps iguais ou maiores) e que supera alguma de antes.
+//    Até 01/12/2026 eram 10: quem fez 60 kg × 12 e depois 70 kg × 10 não ganhava recorde.
+// 2) Exercício sem carga (barra fixa, abdominal), onde a força não dá para calcular: a soma das repetições do treino passa a
+//    maior soma de um treino de antes também sem carga. Até 02/12/2026 havia também os recordes de "carga" e de "repetições"
+//    e, por um dia, o de "peso total" (repetições × carga somadas), que o criador tirou para ficar mais simples.
+const REPS_FORCA = 12;
 function recordeDe(agora, antes){
-  agora = agora.filter(x => x.reps > 0); antes = antes.filter(x => x.reps > 0);
+  const vale = x => x.reps > 0 && x.kg > 0 && x.reps <= REPS_FORCA;
+  agora = agora.filter(vale); antes = antes.filter(vale);
   if (!agora.length || !antes.length) return null;
   const e1 = x => x.kg * (1 + x.reps / 30);
-  const a10 = agora.filter(x => x.kg > 0 && x.reps <= 10), p10 = antes.filter(x => x.kg > 0 && x.reps <= 10);
-  if (a10.length && p10.length){
-    const m = a10.reduce((b,x) => e1(x) > e1(b) ? x : b), pm = Math.max(...p10.map(e1));
-    if (e1(m) > pm + 1e-9) return {tipo: "forca", kg: m.kg, reps: m.reps, e1: e1(m), antes: pm};
-  }
-  let melhor = null;
-  agora.forEach(x => {
-    if (antes.some(p => p.kg >= x.kg && p.reps >= x.reps)) return;
-    if (!antes.some(p => x.kg >= p.kg && x.reps >= p.reps)) return;
-    if (!melhor || x.kg > melhor.kg || (x.kg === melhor.kg && x.reps > melhor.reps)) melhor = x;
-  });
-  if (!melhor) return null;
-  const pmax = Math.max(...antes.map(p => p.kg));
-  if (melhor.kg > pmax) return {tipo: "carga", kg: melhor.kg, reps: melhor.reps, antes: pmax};
-  const ref = antes.filter(p => p.kg >= melhor.kg).reduce((b,p) => p.reps > b.reps ? p : b);
-  return {tipo: "reps", kg: melhor.kg, reps: melhor.reps, antes: ref.reps, antesKg: ref.kg};
+  const m = agora.reduce((b,x) => e1(x) > e1(b) ? x : b), pm = Math.max(...antes.map(e1));
+  return e1(m) > pm + 1e-9 ? {tipo: "forca", kg: m.kg, reps: m.reps, e1: e1(m), antes: pm} : null;
+}
+function totalDe(series){ // soma de um treino: kg = repetições × carga, reps = repetições
+  return series.reduce((t,x) => x.reps > 0 ? {kg: t.kg + x.reps * (x.kg || 0), reps: t.reps + x.reps} : t, {kg: 0, reps: 0});
+}
+function somasDosTreinos(h){ // h = historico(): a soma de cada treino (semana, aba e linha) com o exercício
+  const g = {}; h.forEach(x => x.series.forEach(y => { const c = x.semana + "|" + y.t; (g[c] || (g[c] = [])).push(y); }));
+  return Object.values(g).map(totalDe);
+}
+function recordeSemCarga(agora, antes){ // agora = totalDe do treino de hoje; antes = as somas dos treinos de antes
+  antes = antes.filter(t => t.reps > 0 && !(t.kg > 0));   // só os treinos de antes também sem carga
+  if (!agora || !(agora.reps > 0) || agora.kg > 0 || !antes.length) return null;
+  const pr = Math.max(...antes.map(t => t.reps));
+  return agora.reps > pr ? {tipo: "reps", reps: agora.reps, antes: pr} : null;
 }
 // texto de recorde que vem do servidor (resumo): o servidor colado antes de 19/11/2026 ainda escreve só "força estimada"
 function txtRec(t){ return String(t || "").replace(/\(força estimada (?!para 1 RM)/, "(força estimada para 1 RM: "); }
 function textoRecorde(r){
   const f1 = n => String(Math.round(n * 10) / 10).replace(".", ",");
   if (r.tipo === "forca") return `Recorde de força: ${fmt(r.kg)} kg × ${r.reps} (força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`;
-  if (r.tipo === "carga") return `Recorde de carga: ${fmt(r.kg)} kg × ${r.reps} (antes ${fmt(r.antes)} kg)`;
-  if (r.kg > 0) return `Recorde de repetições: ${r.reps} com ${fmt(r.kg)} kg (antes ${r.antes}${r.antesKg !== r.kg ? ` com ${fmt(r.antesKg)} kg` : ""})`;
-  return `Recorde de repetições: ${r.reps} (antes ${r.antes})`;
+  return `Recorde de repetições no total: ${r.reps} somando as séries (antes ${r.antes})`;
 }
 function grupos(exs){ const tem = []; let i = 0;
   while (i < exs.length){ const t = exs[i].tecnica, tam = SEGUIDOS[t] || 1; let j = i;
@@ -1019,7 +1022,7 @@ function digitou(inp){
     $(`cf-${k}-${s}`).textContent = confereSerie(d,k,s);
     const el = $(`rec-${k}`), antes = el.hidden, rec = recorde(d,k,ex);
     el.hidden = !rec; el.textContent = rec ? "🏆 " + rec : "";
-    if (rec && antes){ aviso("🏆 " + rec); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
+    if (rec && antes){ aviso("🏆 Recorde de " + rec.split("\n🏆 ").map(t => t.split(":")[0].replace(/^Recorde de /, "")).join(" e de ") + "!"); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
     enfileirar(opTreinoT(d));
   }
   if (c){ const ch = semanaN+"|"+d.dia, o = P.cardio[ch] || (P.cardio[ch] = {minutos:"", bpm:"", recado:""});
