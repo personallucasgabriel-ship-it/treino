@@ -305,9 +305,6 @@ function recordeSemCarga(agora, antes){ // agora = totalDe do treino de hoje; an
   const pr = Math.max(...antes.map(t => t.reps));
   return agora.reps > pr ? {tipo: "reps", reps: agora.reps, antes: pr} : null;
 }
-function avisoRecorde(textos){ // aviso curto na tela ("🏆 Recorde de força!"); o detalhe fica no cartão amarelo
-  return "🏆 Recorde de " + textos.map(t => t.split(":")[0].replace(/^Recorde de /, "")).join(" e de ") + "!";
-}
 function textoRecorde(r){
   const f1 = n => String(Math.round(n * 10) / 10).replace(".", ",");
   if (r.tipo === "forca") return `Recorde de força: ${fmt(r.kg)} kg × ${r.reps} (força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`;
@@ -547,7 +544,7 @@ function digitou(inp){
     $(`cf-${n}-${k}-${s}`).textContent = confereSerie(d,n,k,s);
     const el = $(`rec-${n}-${k}`), antes = el.hidden ? 0 : (el.textContent.match(/🏆/g) || []).length, rec = recorde(d,k,ex);
     el.hidden = !rec; el.textContent = rec ? "🏆 " + rec.texto : "";
-    if (rec && rec.textos.length > antes){ aviso(avisoRecorde(rec.textos)); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
+    if (rec && rec.textos.length > antes){ aviso("🏆 " + rec.textos.join(" · ")); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
     enfileirar(opTreino(d));
   }
   if (c){ const ch = semanaN+"|"+d.dia; const o = P.cardio[ch] || (P.cardio[ch] = {minutos:"", bpm:"", recado:""});

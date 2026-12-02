@@ -1022,7 +1022,7 @@ function digitou(inp){
     $(`cf-${k}-${s}`).textContent = confereSerie(d,k,s);
     const el = $(`rec-${k}`), antes = el.hidden, rec = recorde(d,k,ex);
     el.hidden = !rec; el.textContent = rec ? "🏆 " + rec : "";
-    if (rec && antes){ aviso("🏆 Recorde de " + rec.split("\n🏆 ").map(t => t.split(":")[0].replace(/^Recorde de /, "")).join(" e de ") + "!"); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
+    if (rec && antes){ aviso("🏆 " + rec.replace(/\n🏆 /g, " · ")); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
     enfileirar(opTreinoT(d));
   }
   if (c){ const ch = semanaN+"|"+d.dia, o = P.cardio[ch] || (P.cardio[ch] = {minutos:"", bpm:"", recado:""});
