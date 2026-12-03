@@ -238,8 +238,9 @@ function abrirPse(pergunta, detalhe, atualV, escolher, origem){
   const fundo = document.createElement("div"); fundo.className = "pse-fundo"; fundo.id = "pseFundo";
   fundo.innerHTML = `<div class="pse-folha" role="dialog" aria-modal="true" aria-labelledby="pseTit">
     <div class="pse-topo"><div><h3 id="pseTit">${esc(pergunta)}</h3><p>${esc(detalhe)}</p></div><button type="button" class="pse-x" aria-label="Fechar">✕</button></div>
-    ${PSE_FAIXAS.map(([nome, nums, cor]) => `<div class="pse-faixa"><span style="color:${cor}">${nome}</span><div class="pse-nums">${nums.map(v => { const c = corPse(v);
-      return `<button type="button" data-v="${v}" aria-pressed="${atualV === v}" aria-label="${v}, ${nome.toLowerCase()}" style="background:${c.fundo};color:${c.texto}">${v}</button>`; }).join("")}</div></div>`).join("")}
+    <div class="pse-barra">${PSE_FAIXAS.map(([nome, nums]) => nums.map(v => { const c = corPse(v);
+      return `<button type="button" data-v="${v}" aria-pressed="${atualV === v}" aria-label="${v}, ${nome.toLowerCase()}" style="background:${c.fundo};color:${c.texto}">${v}</button>`; }).join("")).join("")}
+      ${PSE_FAIXAS.map(([nome, nums, cor]) => `<span class="pse-leg" style="grid-column:${nums[0]+1} / span ${nums.length};color:${cor};border-top-color:${cor}">${nome}</span>`).join("")}</div>
     ${atualV !== "" && atualV != null ? `<button type="button" class="btn pse-apagar">Apagar</button>` : ""}</div>`;
   document.body.appendChild(fundo);
   const fechar = () => { fecharPse(); if (origem && document.body.contains(origem)) origem.focus(); };

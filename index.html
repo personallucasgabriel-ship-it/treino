@@ -115,11 +115,13 @@ h2{font-family:var(--f-titulo);font-weight:800;font-size:22px;margin:0;text-tran
 .pse-topo h3{margin:0;font-size:17px}
 .pse-topo p{margin:2px 0 0;font-size:13px;color:var(--cinza)}
 .pse-x{flex:0 0 auto;width:36px;height:36px;border:1px solid var(--linha);border-radius:999px;background:none;color:var(--branco);font-size:15px}
-.pse-faixa{display:flex;flex-direction:column;gap:6px}
-.pse-faixa>span{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
-.pse-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.pse-nums button{height:52px;border:0;border-radius:12px;font-family:var(--f-num);font-size:22px;font-weight:700}
-.pse-nums button[aria-pressed="true"]{outline:3px solid var(--branco);outline-offset:2px}
+/* escala de PSE numa barra só, de 0 a 10, com as legendas embaixo (pedido de 03/12/2026; antes, 3 linhas separadas) */
+.pse-barra{display:grid;grid-template-columns:repeat(11,1fr);row-gap:8px;padding-top:4px}
+.pse-barra button{height:56px;min-width:0;padding:0;border:0;border-radius:0;font-family:var(--f-num);font-size:19px;font-weight:700;grid-row:1}
+.pse-barra button:first-of-type{border-radius:12px 0 0 12px}
+.pse-barra button:nth-of-type(11){border-radius:0 12px 12px 0}
+.pse-barra button[aria-pressed="true"]{outline:3px solid var(--branco);outline-offset:-3px;border-radius:8px;transform:scale(1.12);z-index:1;position:relative}
+.pse-leg{grid-row:2;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;text-align:center;border-top:2px solid;margin:0 3px;padding-top:5px;white-space:nowrap}
 .pse-apagar{align-self:flex-start}
 .agenda{background:var(--carvao);border:1px solid var(--linha);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .agenda p,.agenda label{margin:6px 0 0;display:block}
