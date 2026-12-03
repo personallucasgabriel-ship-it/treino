@@ -1374,7 +1374,7 @@ function contatoLink(c){
   return null;
 }
 function lerLeadsDe(j){
-  LEADS = {leads: j.leads, origens: j.origens, interesses: j.interesses, etapas: j.etapas, motivos: j.motivos, planilha: j.planilha, lido_em: j.lido_em, ig: j.ig || null, sugestoes: j.sugestoes || []};
+  LEADS = {leads: j.leads, origens: j.origens, interesses: j.interesses, etapas: j.etapas, motivos: j.motivos, planilha: j.planilha, lido_em: j.lido_em, ig: j.ig || null, sugestoes: j.sugestoes || [], respostas: j.respostas || []};
   guardar("t_leads", LEADS);
   igMandarIgnorados();
 }
@@ -1412,6 +1412,76 @@ function numerosLeads(leads, ano, mes){
 }
 const difTxt = (n, sufixo) => n === 0 ? `igual` : `<span class="${n > 0 ? "sobe" : "desce"}">${n > 0 ? "▲ +" : "▼ "}${n}${sufixo || ""}</span>`;
 
+// Respostas para aprovar (servidor versão 28, 03/12/2026; pedido do criador): o Claude sugere a resposta de cada lead que mandou DM
+// (aba Respostas da planilha Leads); aqui o criador muda se quiser e toca em Enviar, que manda pelo Instagram oficial. Nada sai sem
+// esse toque. O Instagram só aceita resposta pelo app até 24 horas depois da última mensagem da pessoa; depois, "Copiar e abrir o Instagram".
+let respEnviando = "", respPrazo = {};
+const respTextos = () => ler("t_resp_txt") || {};
+function respGuardarTexto(k, v){ const t = respTextos(); if (v == null) delete t[k]; else t[k] = v; guardar("t_resp_txt", t); }
+function respPrazoTxt(x){
+  if (respPrazo[x.linha + "|" + x.usuario]) return {t: "passou do prazo do Instagram", venceu: true};
+  if (!x.prazo) return {t: "", venceu: false};
+  const ms = new Date(x.prazo) - Date.now();
+  if (ms <= 0) return {t: "passou do prazo do Instagram", venceu: true};
+  const h = Math.floor(ms / 36e5), m = Math.max(1, Math.floor(ms % 36e5 / 6e4));
+  return {t: `dá para enviar por mais ${h ? h + " h" : m + " min"}`, venceu: false};
+}
+function cartoesRespostas(){
+  const rs = (LEADS && LEADS.respostas) || [];
+  if (!rs.length) return "";
+  const tx = respTextos();
+  return `<section class="secao"><header><h2>Respostas para aprovar</h2><span class="cont">${plural(rs.length, "resposta")}</span></header><div class="lista">${rs.map(x => {
+    const k = x.linha + "|" + x.usuario, p = respPrazoTxt(x), texto = tx[k] != null ? tx[k] : x.sugestao, enviando = respEnviando === k;
+    const conversa = (x.conversa || []).length ? x.conversa : (x.msg ? [{quem: "Lead", texto: x.msg}] : []);
+    return `<div class="card resp">
+      <div class="ig-topo"><h3>@${esc(x.usuario)}</h3>${p.t ? `<span class="termo ${p.venceu ? "t-pronto" : "t-ok"}">${esc(p.t)}</span>` : ""}</div>
+      ${x.atencao ? `<p class="resp-atencao">⚠️ ${esc(x.atencao)}</p>` : ""}
+      ${conversa.length ? `<div class="conversa">${conversa.map(m => `<p class="bolha ${m.quem === "Eu" ? "eu" : "ele"}">${esc(m.texto)}</p>`).join("")}</div>` : ""}
+      <label class="sub" for="rt${x.linha}">Sua resposta (pode mudar antes de enviar)</label>
+      <textarea class="nota" id="rt${x.linha}" data-rt="${esc(k)}" maxlength="1000"${enviando ? " disabled" : ""}>${esc(texto)}</textarea>
+      <div class="conta" id="rc${x.linha}">${texto.length}/1000</div>
+      ${p.venceu ? `<p class="sub">O Instagram só deixa responder pelo app até 24 horas depois da última mensagem da pessoa. Copie e mande pelo Instagram.</p>` : ""}
+      <div class="acoes">${p.venceu ? "" : `<button class="btn amarelo" type="button" data-renviar="${esc(k)}"${respEnviando ? " disabled" : ""}>${enviando ? "Enviando…" : "Enviar"}</button>`}<button class="btn${p.venceu ? " amarelo" : ""}" type="button" data-rcopiar="${esc(k)}"${enviando ? " disabled" : ""}>Copiar e abrir o Instagram</button><button class="btn" type="button" data-rdesc="${esc(k)}"${enviando ? " disabled" : ""}>Descartar</button></div>
+    </div>`; }).join("")}</div></section>`;
+}
+function respDe(k){ return ((LEADS && LEADS.respostas) || []).find(x => x.linha + "|" + x.usuario === k); }
+function respTextoAtual(k){ const el = document.querySelector(`[data-rt="${CSS.escape(k)}"]`); return (el ? el.value : (respTextos()[k] ?? (respDe(k) || {}).sugestao) || "").trim(); }
+function ligarRespostas(){
+  document.querySelectorAll("[data-rt]").forEach(t => t.oninput = () => { respGuardarTexto(t.dataset.rt, t.value); const c = $("rc" + t.id.slice(2)); if (c) c.textContent = t.value.length + "/1000"; });
+  document.querySelectorAll("[data-renviar]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.renviar, x = respDe(k), texto = respTextoAtual(k);
+    if (!x || respEnviando) return;
+    if (!texto){ aviso("A resposta está vazia."); return; }
+    respEnviando = k; telaLeads();
+    try {
+      const j = await chamar({acao: "t_resp_enviar", linha: x.linha, usuario: x.usuario, texto}, 90000);
+      lerLeadsDe(j); respGuardarTexto(k, null);
+      leadFeito = {texto: j.feito && j.feito.resposta === "ja" ? `Você já tinha respondido @${x.usuario} pelo Instagram: nada foi enviado e a sugestão saiu da lista.` : `Resposta enviada para @${x.usuario} pelo Instagram.`};
+    } catch(e){
+      const m = String(e.message || "");
+      if (e.servidor && /^PRAZO:/.test(m)){ respPrazo[k] = true; aviso(m.replace(/^PRAZO:\s*/, "")); }
+      else aviso(e.servidor ? (/desconhecida/i.test(m) ? "O servidor ainda é a versão antiga: cole o código novo (Ligar o app do treinador, versão 28)." : m) : "Sem internet: nada foi enviado. Tente de novo.");
+    } finally { respEnviando = ""; telaLeads(); }
+  });
+  document.querySelectorAll("[data-rcopiar]").forEach(b => b.onclick = () => {
+    const k = b.dataset.rcopiar, x = respDe(k), texto = respTextoAtual(k); if (!x) return;
+    window.open(`https://ig.me/m/${encodeURIComponent(x.usuario)}`, "_blank", "noopener");
+    const marcar = async () => {
+      try { lerLeadsDe(await chamar({acao: "t_resp_tirar", linha: x.linha, usuario: x.usuario, como: "copiada", texto}, 60000)); respGuardarTexto(k, null);
+        leadFeito = {texto: `Texto copiado. Cole na conversa com @${x.usuario} no Instagram.`}; telaLeads(); }
+      catch(e){ aviso(e.servidor ? e.message : "Texto copiado. Sem internet para tirar da lista: tente de novo depois."); }
+    };
+    const copiar = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(texto) : Promise.reject();
+    copiar.then(marcar, () => { const t = document.querySelector(`[data-rt="${CSS.escape(k)}"]`); if (t){ t.focus(); t.select(); } aviso("Não consegui copiar sozinho: o texto ficou selecionado, copie e cole no Instagram."); });
+  });
+  document.querySelectorAll("[data-rdesc]").forEach(b => b.onclick = async () => {
+    const k = b.dataset.rdesc, x = respDe(k); if (!x || !confirm(`Descartar a resposta para @${x.usuario}? Nada é enviado.`)) return;
+    try { lerLeadsDe(await chamar({acao: "t_resp_tirar", linha: x.linha, usuario: x.usuario, como: "descartar"}, 60000)); respGuardarTexto(k, null);
+      leadFeito = {texto: `Resposta para @${x.usuario} descartada.`}; telaLeads(); }
+    catch(e){ aviso(e.servidor ? e.message : "Sem internet: tente de novo."); }
+  });
+}
+
 function telaLeads(erro){
   let h = `<div><div class="eyebrow">Consultoria e presencial</div><h1>Leads</h1></div>`;
   if (!LEADS){
@@ -1425,6 +1495,7 @@ function telaLeads(erro){
   const leads = LEADS.leads || [], hoje = hojeZero(), ano = hoje.getFullYear(), mes = hoje.getMonth();
   const at = numerosLeads(leads, ano, mes), ant = numerosLeads(leads, mes ? ano : ano - 1, mes ? mes - 1 : 11), nomeAnt = MESES[mes ? mes - 1 : 11];
   if (leadFeito) h += `<div class="card ok-card"><h3>Anotado ✓</h3><p class="sub">${esc(leadFeito.texto)}</p>${leadFeito.fechou ? `<div class="acoes"><a class="btn amarelo" href="#/fin" id="ldPagar">Anotar o pagamento no Financeiro</a></div>` : ""}</div>`;
+  h += cartoesRespostas();
   h += `<div class="fatos">
     ${fatoFin(`Leads novos em ${MESES[mes]}`, at.leads, `${difTxt(at.leads - ant.leads)} sobre ${nomeAnt}`)}
     ${fatoFin("Conversas", at.conversas, `${difTxt(at.conversas - ant.conversas)} sobre ${nomeAnt}`)}
@@ -1489,7 +1560,7 @@ function telaLeads(erro){
     if (leadAberto && leadsVista === "quadro" && $("ldEd")) $("ldEd").scrollIntoView({behavior: "smooth", block: "start"}); });
   document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => { leadAberto = 0; telaLeads(); });
   ligarEscolha("ldVista", v => { leadsVista = v; guardar("t_leads_vista", v); leadAberto = 0; telaLeads(); });
-  ligarQuadro(); ligarInstagram();
+  ligarQuadro(); ligarInstagram(); ligarRespostas();
   document.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => { leadForm = {contato: "@" + b.dataset.sug, origem: b.dataset.orig}; leadAberto = 0; leadFeito = null; telaLeads(); if ($("lnNome")) $("lnNome").focus(); });
   document.querySelectorAll("[data-ign]").forEach(b => b.onclick = () => { const u = b.dataset.ign;
     const pend = igIgnPendentes(); if (!pend.includes(u)) guardar("t_ig_ign", pend.concat(u));
