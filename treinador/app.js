@@ -876,6 +876,29 @@ function historico(nome, N){
 function anterior(nome, N){ const h = historico(nome, N); if (!h.length) return null;
   const u = h[h.length-1], porSerie = []; u.series.forEach(x => { if (porSerie[x.s] == null) porSerie[x.s] = x; });
   return {semana: u.semana, series: porSerie}; }
+// ---------- dá para progredir? (pedido do criador, 03/12/2026; a mesma regra de progressao no app do aluno) ----------
+const PROGRIDE = {
+  sobe:   "Acho que dá para subir um pouco a carga hoje",
+  rep:    "Tenta fazer 1 repetição a mais que da última vez",
+  mantem: "Mantém a carga da última vez e capricha na execução",
+};
+function faixaNums(f){ const m = /(\d+)\s*a\s*(\d+)/.exec(f || ""); return m ? [+m[1], +m[2]] : null; }
+function progressao(nome){
+  const fx = faixaNums(SEM.faixa); if (!fx) return null;
+  const [lo, hi] = fx, mesma = w => { const f = faixaNums(P.faixas[w]); return f && f[0] === lo && f[1] === hi; };
+  const h = historico(nome, semanaN); if (!h.length) return null;
+  const serie = x => { const p = []; x.series.forEach(y => { if (p[y.s] == null) p[y.s] = y; }); return p.filter(Boolean); };
+  const u = h[h.length-1]; if (!mesma(u.semana)) return null;
+  const us = serie(u); if (!us.length || !us.some(x => x.kg > 0)) return null;
+  const pses = us.map(x => x.pse).filter(p => p !== ""), pMax = pses.length ? Math.max(...pses) : null;
+  if (us.every(x => x.reps >= hi)) return "sobe";
+  if (us.some(x => x.reps < lo) || (pMax != null && pMax >= 9)) return "mantem";
+  const a = h.length > 1 ? h[h.length-2] : null;
+  if (a && mesma(a.semana)){ const as = serie(a), soma = l => l.reduce((t,x) => t + x.reps, 0), kmax = l => Math.max(...l.map(x => x.kg));
+    if (kmax(us) <= kmax(as) && soma(us) < soma(as)) return "mantem"; }
+  if (us.every(x => x.reps >= hi - 1) && pses.length === us.length && pMax <= 7) return "sobe";
+  return "rep";
+}
 function confere(tipo, valor, ref, faixa){
   if (valor === "" || valor == null) return "";
   if (tipo === "kg"){
@@ -951,10 +974,11 @@ function renderRegistro(){
   if (!cp && d.exercicios.length) h += `<p class="sub">Para anotar a PSE (0 a 10) de cada série, cole antes o código novo do servidor (página Ligar o app do treinador).</p>`;
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, N); let s = "";
     for (let si = 1; si <= ex.series; si++){ const a = ant && ant.series[si-1], r = reps(d,k,si), q = kg(d,k,si);
-      s += `<div class="serie${cp ? " pse" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,lo)}${campo(`e${k}s${si}k`,"kg",q,a ? fmt(a.kg) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si)) : ""}
-        ${a ? `<div class="antes">Semana ${ant.semana}: ${a.reps} reps × ${fmt(a.kg)} kg${cp && a.pse !== "" ? ` · PSE ${fmt(a.pse)}` : ""}</div>` : ""}<div class="confere" id="cf-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div></div>`; }
-    const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N);
+      s += `<div class="serie${cp ? " pse" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`e${k}s${si}k`,"kg",q,a ? fmt(a.kg) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
+        <div class="confere" id="cf-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div></div>`; }
+    const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N), prog = progressao(ex.nome);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}</div></div>
+      ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}${ant ? `<p class="sub ultima">Em cinza: o que fez na semana ${ant.semana}</p>` : ""}
       ${ex.obs ? `<div class="obs">${esc(ex.obs)}</div>` : ""}${msg ? `<div class="recmsg">Recado do aluno: “${esc(msg)}”</div>` : ""}
       <div class="recorde" id="rec-${k}" ${rec ? "" : "hidden"}>🏆 ${rec ? esc(rec) : ""}</div><div class="series">${s}</div>
       <div class="acoes">${ant ? `<button class="btn" type="button" data-repetir="${k}">Mesma carga da semana ${ant.semana}</button>` : ""}
@@ -1041,14 +1065,16 @@ function pse(d, k, s){ const v = lerPlanilha(celula(d.aba, semanaN, k, COL_PSE +
 const PSE_FAIXAS = [["Fácil", [0,1,2], "#79D198"], ["Médio", [3,4,5,6], "#FFD60A"], ["Muito difícil", [7,8,9,10], "#FF7A45"]];
 const PSE_COR = ["#D3F2DC","#A8E4BB","#79D198","#FFF0A6","#FFE45C","#FFD60A","#FFB224","#FF8A3D","#F4612F","#DD3A2C","#B3201C"];
 const corPse = v => ({fundo: PSE_COR[v], texto: v >= 9 ? "#FAFAFA" : "#0B0B0B"});
-function conteudoPse(v){
-  if (v === "" || v == null) return `<span class="pse-vazio">–</span><span class="rot">PSE</span>`;
+// a: PSE da mesma série no último treino, em cinza enquanto não marca a de hoje (pedido de 03/12/2026, igual ao app do aluno)
+function conteudoPse(v, a){
+  if (v === "" || v == null) return a !== "" && a != null ? `<span class="pse-antes">${a}</span><span class="rot">PSE</span>` : `<span class="pse-vazio">–</span><span class="rot">PSE</span>`;
   const c = corPse(v); return `<span class="pse-n" style="background:${c.fundo};color:${c.texto}">${v}</span><span class="rot">PSE</span>`;
 }
-function botaoPse(id, k, s, v){
-  return `<button type="button" class="campo pse-campo" id="${id}" data-pse-k="${k}" data-pse-s="${s}" aria-haspopup="dialog" aria-label="PSE da série ${s}${v === "" ? "" : ": " + v}">${conteudoPse(v)}</button>`;
+function botaoPse(id, k, s, v, a){
+  a = a == null ? "" : a;
+  return `<button type="button" class="campo pse-campo" id="${id}" data-pse-k="${k}" data-pse-s="${s}" data-pse-antes="${a}" aria-haspopup="dialog" aria-label="PSE da série ${s}${v === "" ? (a !== "" ? ", da última vez " + a : "") : ": " + v}">${conteudoPse(v, a)}</button>`;
 }
-function pintarPse(btn, s, v){ btn.innerHTML = conteudoPse(v); btn.setAttribute("aria-label", `PSE da série ${s}${v === "" ? "" : ": " + v}`); }
+function pintarPse(btn, s, v){ const a = btn.dataset.pseAntes || ""; btn.innerHTML = conteudoPse(v, a); btn.setAttribute("aria-label", `PSE da série ${s}${v === "" ? (a !== "" ? ", da última vez " + a : "") : ": " + v}`); }
 function fecharPse(){ const f = $("pseFundo"); if (f) f.remove(); }
 function abrirPse(pergunta, detalhe, atualV, escolher, origem){
   fecharPse();

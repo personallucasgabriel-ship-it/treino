@@ -99,6 +99,13 @@ h2{font-family:var(--f-titulo);font-weight:800;font-size:22px;margin:0;text-tran
 .pse-campo{cursor:pointer;font:inherit;color:var(--branco);width:100%;min-height:42px;justify-content:space-between;gap:6px;text-align:left}
 .pse-campo .rot{font-size:12px;color:var(--cinza)}
 .pse-vazio{font-family:var(--f-num);font-size:18px;color:var(--apagado)}
+.pse-antes{font-family:var(--f-num);font-size:18px;color:var(--apagado);min-width:30px;text-align:center}
+.progride{font-size:13px;font-weight:600;border-radius:8px;padding:7px 10px;display:flex;align-items:center;gap:8px;background:#1F1F1C}
+.progride::before{content:"";width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.progride.sobe{color:var(--verde)}.progride.sobe::before{background:var(--verde)}
+.progride.rep{color:var(--amarelo)}.progride.rep::before{background:var(--amarelo)}
+.progride.mantem{color:var(--cinza)}.progride.mantem::before{background:var(--cinza)}
+.nota.ultima{margin:-4px 0 0;font-size:12px}
 .pse-n{min-width:30px;height:28px;padding:0 4px;border-radius:7px;display:inline-grid;place-items:center;font-family:var(--f-num);font-weight:700;font-size:16px}
 .pse-fundo{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center}
 .pse-folha{width:100%;max-width:560px;background:var(--carvao);border:1px solid var(--linha);border-bottom:0;border-radius:18px 18px 0 0;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;animation:pseSobe .18s ease-out}
