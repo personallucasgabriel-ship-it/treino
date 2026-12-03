@@ -331,6 +331,9 @@ function confere(tipo, valor, ref, faixa){
 
 // ---------- fila: tudo fica no celular até a planilha confirmar ----------
 let timerEnvio = null, enviando = false, tentativas = 0, gravacoes = 0;
+// recado sendo escrito: só vai para a planilha quando o aluno sai da caixa (ou para de digitar por 30 s). Antes ia a cada pausa
+// de 1 s e cada pedaço virava uma notificação no celular do treinador (pedido do criador, 03/12/2026).
+let digitandoAte = 0;
 function opTreino(d){
   const linhas = d.exercicios.map((ex,i) => { const row = []; for (let s = 1; s <= 5; s++){
     row.push(s <= ex.series ? reps(d,i+1,s) : ""); row.push(s <= ex.series ? kg(d,i+1,s) : ""); } return row; });
@@ -343,15 +346,16 @@ function opCardio(d){
   const c = P.cardio[semanaN+"|"+d.dia] || {}; const dt = dataDoDia(semanaN, d.dia);
   return {tipo: "cardio", semana: semanaN, dia: d.dia, data: dt ? ddaaaa(dt) : "", prescrito: d.cardio, minutos: c.minutos ?? "", bpm: c.bpm ?? "", recado: c.recado || ""};
 }
-function enfileirar(op){
+function enfileirar(op, espera){
   const chave = op.tipo === "treino" ? `t|${op.aba}|${op.semana}` : op.tipo === "along" ? `a|${op.data}` : `c|${op.semana}|${op.dia}`;
   op.v = Date.now() + Math.random(); op.chave = chave; FILA[chave] = op;
   const ok = guardar(K_FILA, FILA);
   mostrarStatus(ok ? "local" : "erro");
-  clearTimeout(timerEnvio); timerEnvio = setTimeout(enviar, 1200);
+  clearTimeout(timerEnvio); timerEnvio = setTimeout(enviar, espera || 1200);
 }
 async function enviar(){
   clearTimeout(timerEnvio);
+  if (Date.now() < digitandoAte){ timerEnvio = setTimeout(enviar, digitandoAte - Date.now() + 50); return; }
   const ops = Object.values(FILA); if (!ops.length){ mostrarStatus(); return; }
   if (enviando){ timerEnvio = setTimeout(enviar, 800); return; }
   if (navigator.onLine === false){ mostrarStatus("offline"); return; }
@@ -515,7 +519,10 @@ function render(){
     inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); const todos = [...tela.querySelectorAll("input")]; const p = todos[todos.indexOf(inp)+1]; p ? p.focus() : inp.blur(); } });
     inp.addEventListener("blur", () => { if (precisaRender) setTimeout(() => { if (!document.activeElement || document.activeElement.tagName !== "INPUT") { precisaRender = false; montarSemana(semanaN, true); } }, 50); });
   });
-  tela.querySelectorAll("textarea").forEach(t => t.addEventListener("input", () => escreveuRecado(t)));
+  tela.querySelectorAll("textarea").forEach(t => {
+    t.addEventListener("input", () => escreveuRecado(t));
+    t.addEventListener("blur", () => { if (!digitandoAte) return; digitandoAte = 0; clearTimeout(timerEnvio); timerEnvio = setTimeout(enviar, 300); });   // terminou o recado: manda
+  });
   tela.querySelectorAll("[data-pse-k]").forEach(b => b.onclick = () => {
     const k = +b.dataset.pseK, s = +b.dataset.pseS, ex = d.exercicios[k-1];
     abrirPse("Quanto você se esforçou?", `${ex.nome.trim()} · série ${s}`, pse(d,k,s), v => {
@@ -557,11 +564,11 @@ function confereSerie(d, n, k, s){
 }
 function escreveuRecado(t){
   const n = atual, d = SEM.dias[n], m = /^m-(\d+)-(\w+)$/.exec(t.id); if (!m) return;
-  if (m[2] === "c"){ const ch = semanaN+"|"+d.dia; const o = P.cardio[ch] || (P.cardio[ch] = {minutos:"", bpm:"", recado:""}); o.recado = t.value; enfileirar(opCardio(d)); return; }
+  if (m[2] === "c"){ const ch = semanaN+"|"+d.dia; const o = P.cardio[ch] || (P.cardio[ch] = {minutos:"", bpm:"", recado:""}); o.recado = t.value; digitandoAte = Date.now() + 30000; enfileirar(opCardio(d), 30000); return; }
   const k = +m[2], ex = d.exercicios[k-1], reg = P.reg[d.aba] || (P.reg[d.aba] = []);
   const row = reg[linhaReg(semanaN,k)] || (reg[linhaReg(semanaN,k)] = [ex.nome]); row[COL_RECADO] = t.value;
   const b = document.querySelector(`[data-recado="${k}"]`); if (b){ b.classList.toggle("tem", !!t.value.trim()); }
-  enfileirar(opTreino(d));
+  digitandoAte = Date.now() + 30000; enfileirar(opTreino(d), 30000);
 }
 function contagem(){ const d = SEM.dias[atual], el = $("cont"); if (!el) return; if (!d.exercicios.length){ el.textContent = ""; return; }
   el.textContent = `${d.exercicios.filter((ex,i) => exOk(d,i+1,ex)).length} de ${d.exercicios.length} feitos`; }
