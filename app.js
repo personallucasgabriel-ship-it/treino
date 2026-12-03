@@ -425,8 +425,8 @@ function avisos(){
       h += card("Hoje é dia de descanso", p ? `Próximo treino: ${NOMES[p.dia].toLowerCase()}${p.treino ? `, Treino ${p.treino}` : ", cardio"}.` : "Seu próximo treino é na semana que vem.", "ok"); }
     else if (diaFeito(i)) h += card("Treino de hoje feito ✓", "Tudo anotado. Bom descanso!", "ok");
   }
-  h = cardRecadoTreinador() + h + cardRenovar(hoje) + cardFotos(hoje, wHoje) + cardFimCiclo(hoje);
-  const inst = cardInstalar(); h += inst + (inst ? "" : cardAtivarAvisos());   // um pedido de cada vez
+  const inst = cardInstalar(), pedido = inst || cardAtivarAvisos();   // um pedido de cada vez, logo depois do card do dia (03/12/2026)
+  h = cardRecadoTreinador() + h + pedido + cardRenovar(hoje) + cardFotos(hoje, wHoje) + cardFimCiclo(hoje);
   box.innerHTML = h;
   ligarCardsAvisos();
   const nr = $("naoRenovar"); if (nr) nr.onclick = () => { guardar("renovar-depois:" + CODIGO, Date.now()); avisos(); };
@@ -458,7 +458,7 @@ window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt
 function instalado(){ return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; }
 function cardInstalar(){
   if (instalado()) return "";
-  const depois = ler("instalar-depois"); if (depois && Date.now() - depois < 7*864e5) return "";
+  const depois = ler("instalar-depois"); if (depois && Date.now() - depois < 3*864e5) return "";
   const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const safari = ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|Instagram|FBAN|FBAV|WhatsApp/.test(ua);
   let corpo;
@@ -467,6 +467,8 @@ function cardInstalar(){
     : `<p>Abra este link no <b>Safari</b> (no WhatsApp: toque nos ⋯ ou no ícone da bússola e escolha abrir no Safari). Lá, toque em <b>Compartilhar</b> e em <b>Adicionar à Tela de Início</b>.</p>`;
   else if (promptInstalar) return `<div class="aviso-card"><h3>Coloque o app na tela do celular</h3><p>Fica com a logo, abre direto no seu treino e funciona mesmo sem sinal na academia.</p><div class="acoes"><button class="btn amarelo" type="button" id="instalar">Instalar o app</button><button class="btn" type="button" id="naoInstalar">Agora não</button></div></div>`;
   else corpo = `<ol class="passos"><li>Abra este link no <b>Chrome</b> (no WhatsApp: ⋮ › Abrir no Chrome).</li><li>Toque no menu <b>⋮</b> (em cima, à direita).</li><li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li></ol>`;
+  if (ios) return `<div class="aviso-card destaque"><h3>🔔 Ative os avisos do treinador</h3><p>No iPhone, o lembrete do treino e os meus avisos só chegam com o app na tela de início. Leva 10 segundos, e o app ainda abre direto no seu treino, mesmo sem sinal na academia.</p>
+    <details class="como" open><summary>Como fazer</summary>${corpo}</details><div class="acoes"><button class="btn" type="button" id="naoInstalar">Agora não</button></div></div>`;
   return `<div class="aviso-card"><h3>Coloque o app na tela do celular</h3><p>Fica com a logo, abre direto no seu treino e funciona mesmo sem sinal na academia.</p>
     <details class="como"><summary>Ver como</summary>${corpo}</details><div class="acoes"><button class="btn" type="button" id="naoInstalar">Agora não</button></div></div>`;
 }
@@ -1136,8 +1138,9 @@ function estadoAvisos(){
 const naoLidos = () => { const v = ler(K_VISTO) || ""; return AVISOS.filter(x => String(x.id) > v); };
 function pintarSino(){
   const b = $("sino"); if (!b) return; b.hidden = !P || (!AV_CHAVE && !AVISOS.length);   // servidor antes da versão 17: sem sininho
-  const n = naoLidos().length, el = $("sinoN"); el.hidden = !n; el.textContent = n > 9 ? "9+" : String(n);
-  b.setAttribute("aria-label", n ? `Avisos: ${n} ${n === 1 ? "novo" : "novos"}` : "Avisos");
+  const n = naoLidos().length, el = $("sinoN"), est = estadoAvisos(), falta = est === "desligado" || est === "ios" || est === "bloqueado";
+  el.hidden = !n && !falta; el.textContent = n ? (n > 9 ? "9+" : String(n)) : "!";   // "!": avisos desligados neste celular (03/12/2026)
+  b.setAttribute("aria-label", n ? `Avisos: ${n} ${n === 1 ? "novo" : "novos"}` : falta ? "Avisos: desligados neste celular" : "Avisos");
 }
 function receberAvisos(raw){
   if (Array.isArray(raw.avisos)) AVISOS = raw.avisos;
@@ -1195,7 +1198,7 @@ function abrirAvisos(){
     <label class="av-linha">Lembrete nos dias de treino<select id="avHora">${opcoesHora(cel.hora == null ? null : cel.hora)}</select></label>
     <label class="av-linha"><span>Resumo da semana (domingo, 18h)</span><input type="checkbox" id="avResumo"${cel.resumo === false ? "" : " checked"}></label>
     <p class="nota" id="avMsg"></p><button type="button" class="btn" id="avDesligar">Desligar os avisos</button>`;
-  else if (est === "desligado") cfg = `<p class="nota">Ligue para receber no celular: o lembrete nos dias de treino, as dicas do seu treinador, a semana das fotos e o fim do plano. No máximo 1 aviso automático por dia, e nada de madrugada.</p>
+  else if (est === "desligado") cfg = `<p class="nota">Ligue para receber no celular o lembrete nos dias de treino e os avisos do seu treinador: dica nova no treino, semana das fotos e fim do plano.</p>
     <label class="av-linha">Lembrete nos dias de treino<select id="avHora">${opcoesHora(8)}</select></label>
     <p class="nota" id="avMsg"></p><button type="button" class="btn amarelo" id="avLigar">Ativar avisos</button>`;
   else if (est === "bloqueado") cfg = `<p class="nota">Os avisos estão bloqueados para este app no celular. ${ehIos() ? "Para ligar: Ajustes › Notificações › Treino › Permitir Notificações." : "Para ligar: segure o ícone do app › Informações do app › Notificações › Permitir."} Depois, volte aqui.</p>`;
@@ -1229,13 +1232,10 @@ function cardRecadoTreinador(){
   const x = naoLidos().find(a => a.tipo === "treinador" || a.tipo === "dica"); if (!x) return "";
   return `<div class="aviso-card"><h3>📣 ${esc(x.titulo)}</h3><p>${esc(x.texto)}</p><div class="acoes"><button class="btn" type="button" id="avVer">Ver avisos</button></div></div>`;
 }
-function anotouAlgo(){ return Object.keys(P.reg || {}).some(L => (P.reg[L] || []).some(r => (r || []).slice(1, 11).some(v => txt(v) !== ""))); }
 function cardAtivarAvisos(){
   if (estadoAvisos() !== "desligado" || Notification.permission !== "default") return "";
-  const depois = ler(K_AVDEPOIS); if (depois && Date.now() - depois < 14*864e5) return "";
-  const primeira = ler("primeira-vez") || Date.now(); if (!ler("primeira-vez")) guardar("primeira-vez", primeira);
-  if (!anotouAlgo() && Date.now() - primeira < 2*864e5) return "";   // pede depois que o aluno viu valor no app
-  return `<div class="aviso-card"><h3>Quer lembrete nos dias de treino? 🔔</h3><p>Eu te aviso no celular nos dias de treino, quando eu deixar uma dica para você e na semana das fotos. No máximo 1 aviso automático por dia.</p>
+  const depois = ler(K_AVDEPOIS); if (depois && Date.now() - depois < 3*864e5) return "";
+  return `<div class="aviso-card destaque"><h3>🔔 Ative os avisos do treinador</h3><p>Receba no celular o lembrete nos dias de treino e fique sabendo na hora quando eu deixar uma dica nova no seu treino, quando chegar a semana das fotos e quando o seu plano estiver acabando.</p>
     <label class="av-linha">Lembrete<select id="avHoraCard">${opcoesHora(8)}</select></label><p class="nota" id="avMsgCard"></p>
     <div class="acoes"><button class="btn amarelo" type="button" id="avLigarCard">Ativar avisos</button><button class="btn" type="button" id="avDepois">Agora não</button></div></div>`;
 }
