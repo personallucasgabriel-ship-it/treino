@@ -563,7 +563,10 @@ function render(){
     const k = +b.dataset.pseK, s = +b.dataset.pseS, ex = d.exercicios[k-1];
     abrirPse("Quanto você se esforçou?", `${ex.nome.trim()} · série ${s}`, pse(d,k,s), v => {
       const reg = P.reg[d.aba] || (P.reg[d.aba] = []), row = reg[linhaReg(semanaN,k)] || (reg[linhaReg(semanaN,k)] = [ex.nome]);
-      row[COL_PSE+s] = v === "" ? "" : String(v); pintarPse(b, s, v); enfileirar(opTreino(d));
+      row[COL_PSE+s] = v === "" ? "" : String(v);
+      // a tela pode ter sido redesenhada com a escala aberta (ex.: chegou a leitura da planilha e o aluno saiu do campo de kg):
+      // pinta o campo que está na tela agora, não o antigo (erro de 03/12/2026: a PSE escolhida às vezes não aparecia)
+      const atualB = document.getElementById(b.id) || b; pintarPse(atualB, s, v); enfileirar(opTreino(d));
     }, b);
   });
   tela.querySelectorAll("[data-repetir]").forEach(b => b.onclick = () => { const k = +b.dataset.repetir, ex = d.exercicios[k-1], ant = anterior(ex.nome, semanaN);
