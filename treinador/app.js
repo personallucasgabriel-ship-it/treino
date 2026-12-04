@@ -201,7 +201,7 @@ function botoesZap(a){
   if (!a.whats) return `<p class="sub">Sem número de WhatsApp na anamnese deste aluno.</p>${avisoApp(a)}`;
   const b = (t, txt, amarelo) => `<a class="btn${amarelo ? " amarelo" : ""}" href="${esc(zap(a, txt))}" target="_blank" rel="noopener">${t}</a>`;
   const c = ciclo(a), N = semanaACobrar(a);
-  return `<div class="acoes">${a.app ? b("Enviar o treino (link do app)", MSG.treino(a), true) : ""}${b("Abrir conversa", MSG.conversa(a))}${a.modelo === "novo" && c.concluidas ? b(`Cobrar o registro (semana ${N})`, MSG.registro(a, N)) : ""}${b("Pedir as fotos", MSG.fotos(a))}${c.revisao ? b("Perguntar se vai renovar", MSG.renovar(a)) + b("Lembrar da renovação", MSG.lembrarRenovar(a)) : ""}</div>${avisoApp(a)}`;
+  return `<div class="acoes">${a.app ? b("Enviar o treino (link do app)", MSG.treino(a), true) : ""}${b("Abrir conversa", MSG.conversa(a))}${a.modelo === "novo" && c.concluidas ? b(`Cobrar o registro (semana ${N})`, MSG.registro(a, N)) : ""}${b("Reavaliação", MSG.fotos(a))}${c.revisao ? b("Perguntar se vai renovar", MSG.renovar(a)) + b("Lembrar da renovação", MSG.lembrarRenovar(a)) : ""}</div>${avisoApp(a)}`;
 }
 
 // ---------- HOJE ----------
