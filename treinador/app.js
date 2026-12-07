@@ -113,10 +113,9 @@ function situacao(a){
     else if (n >= 8) [nivel, frase] = ["aviso", `Controle de carga parado há ${tempo(n)}`];
     else [nivel, frase] = ["ok", "Controle de carga mexido nesta semana"];
   } else {
-    const ultima = r.ultima_semana || 0, atraso = c.concluidas - ultima;
-    if (atraso >= 2) [nivel, frase] = ["atencao", ultima ? `Há ${atraso} semanas sem registro (último: semana ${ultima})` : `Ainda não tem nenhum registro (${atraso} semanas)`];
-    else if (atraso === 1) [nivel, frase] = ["aviso", `Falta o registro da semana ${c.concluidas}`];
-    else [nivel, frase] = ["ok", "Registro em dia"];
+    // registro atrasado não pede mais atenção nem cobrança (pedido do criador, 07/12/2026: ele não pede mais o registro da semana)
+    const ultima = r.ultima_semana || 0;
+    [nivel, frase] = ["ok", ultima ? `Último registro: semana ${ultima}` : "Ainda sem registro no app"];
   }
   const falta = c.revisao ? dias(hoje, c.revisao) : null;
   if (falta != null && falta <= 7){ frase += ` · revisão em ${plural(falta, "dia")}`; if (nivel === "ok") nivel = "aviso"; }
@@ -171,7 +170,6 @@ const MSG = {
   conversa: a => `Oi, ${primeiro(a.nome)}! `,
   // "Treino chegou: app", com o link do app DESTE aluno (planilha de acessos; servidor versão 5)
   treino: a => `${primeiro(a.nome)}, seu treino chegou! 🎉\n\nEle fica no seu app de treino, feito só pra você:\n${a.app}\n\nAbre no celular e coloca na tela inicial (o próprio app mostra como): ele fica com a minha logo e funciona até sem internet na academia.\n\nEm cada dia de treino, o app mostra os exercícios, o que você fez da última vez e o cronômetro de descanso. Anota as repetições e a carga de cada série: tudo chega direto pra mim, não precisa me mandar nada 😉\n\nE o mais importante: grava os exercícios *de lado ou de costas* e me manda aqui, principalmente os novos e quando a carga subir. É assim que eu corrijo a sua execução pra você não treinar errado 💪`,
-  registro: (a, N) => `Oi, ${primeiro(a.nome)}! Como está sendo a semana de treino? 💪\n\nVi que faltam treinos anotados no app esta semana. Se você já treinou, anota lá as repetições e as cargas de cada série, tá? É com elas que eu acompanho a sua evolução e ajusto o seu treino 🙂`,
   fotos: a => `Oi, ${primeiro(a.nome)}! Chegou o dia da sua reavaliação 📸\n\nÉ tudo pelo mesmo formulário:\n• as 4 fotos (lembra do Guia de fotos: mesmo lugar, mesma luz e mesmo horário)\n• o feedback do mês, que leva uns 2 minutinhos\n\n${FORM_FOTOS}\n\nMe manda até sábado, que no domingo te envio o seu relatório de evolução 📈`,
   // umas 2 semanas antes do fim do plano; depois do fim, o lembrete curto
   renovar: a => { const fim = fimDoPlano(ciclo(a)); if (!fim || hojeZero() > fim) return MSG.lembrarRenovar(a); return MSG.textoRenovar(a.nome, fim); },
@@ -190,7 +188,6 @@ function fimDoPlano(c){
   return new Date(fim.getFullYear(), fim.getMonth(), fim.getDate() + (7 - fim.getDay()) % 7);
 }
 const zap = (a, texto) => `https://wa.me/${a.whats}?text=${encodeURIComponent(texto)}`;
-function semanaACobrar(a){ const c = ciclo(a), u = (a.resumo || {}).ultima_semana || 0; return Math.max(1, Math.min(u + 1, c.concluidas || 1)); }
 // link do app do aluno: só com o servidor na versão 5 ou mais nova
 function avisoApp(a){
   if ((INICIO.versao || 0) < 5) return `<p class="sub">Para o botão "Enviar o treino" com o link do app de cada aluno, cole o código novo do servidor (página Ligar o app do treinador).</p>`;
@@ -200,8 +197,8 @@ function avisoApp(a){
 function botoesZap(a){
   if (!a.whats) return `<p class="sub">Sem número de WhatsApp na anamnese deste aluno.</p>${avisoApp(a)}`;
   const b = (t, txt, amarelo) => `<a class="btn${amarelo ? " amarelo" : ""}" href="${esc(zap(a, txt))}" target="_blank" rel="noopener">${t}</a>`;
-  const c = ciclo(a), N = semanaACobrar(a);
-  return `<div class="acoes">${a.app ? b("Enviar o treino (link do app)", MSG.treino(a), true) : ""}${b("Abrir conversa", MSG.conversa(a))}${a.modelo === "novo" && c.concluidas ? b(`Cobrar o registro (semana ${N})`, MSG.registro(a, N)) : ""}${b("Reavaliação", MSG.fotos(a))}${c.revisao ? b("Perguntar se vai renovar", MSG.renovar(a)) + b("Lembrar da renovação", MSG.lembrarRenovar(a)) : ""}</div>${avisoApp(a)}`;
+  const c = ciclo(a);
+  return `<div class="acoes">${a.app ? b("Enviar o treino (link do app)", MSG.treino(a), true) : ""}${b("Abrir conversa", MSG.conversa(a))}${b("Reavaliação", MSG.fotos(a))}${c.revisao ? b("Perguntar se vai renovar", MSG.renovar(a)) + b("Lembrar da renovação", MSG.lembrarRenovar(a)) : ""}</div>${avisoApp(a)}`;
 }
 
 // ---------- HOJE ----------
