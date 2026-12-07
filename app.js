@@ -44,6 +44,19 @@ function lerPlanilha(v){
   return isFinite(n) ? n : "";
 }
 const fmt = n => n === "" || n == null ? "" : String(Math.round(Number(n)*100)/100).replace(".",",");
+// ---------- libras (pedido do criador, 07/12/2026: academia com aparelho em libras) ----------
+// O aluno escolhe kg ou lb em cada exercício; na planilha vai SEMPRE em kg, com 3 casas (50 lb → 22,68 kg; 70 lb → 31,751 kg),
+// e é pelas casas que o app sabe que aquela carga foi marcada em libras (emLb): peso em kg "quebrado", que é um número
+// inteiro ou meio de libras. Sem mudar o servidor. Igual no app do treinador (mudou aqui, mude lá).
+const LB = 0.45359237;
+const kgDeLb = lb => Math.round(lb * LB * 1000) / 1000;
+const lbDeKg = kg => Math.round(kg / LB * 2) / 2;   // para mostrar: de meia em meia libra
+const f1 = n => String(Math.round(n * 10) / 10).replace(".", ",");
+function emLb(kg){ // a carga (em kg) foi marcada em libras? devolve as libras ou null
+  if (!(kg > 0) || Math.abs(kg * 4 - Math.round(kg * 4)) < 1e-6) return null;   // múltiplo de 0,25 kg: é kg
+  const lb = kg / LB, meio = Math.round(lb * 2) / 2; return Math.abs(lb - meio) < 0.012 ? meio : null;
+}
+const cargaTxt = kg => { const lb = emLb(kg); return lb ? `${fmt(lb)} lb (${f1(kg)} kg)` : `${fmt(kg)} kg`; };
 
 // ---------- código do aluno e memória do celular ----------
 const CODIGO = (() => {
@@ -53,7 +66,12 @@ const CODIGO = (() => {
 })();
 function ler(k){ try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch(e){ return null; } }
 function guardar(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
-const K_DADOS = "dados:" + CODIGO, K_FILA = "fila:" + CODIGO;
+const K_DADOS = "dados:" + CODIGO, K_FILA = "fila:" + CODIGO, K_UN = "unidades:" + CODIGO;
+// kg ou lb de cada exercício: a escolha do aluno neste celular; sem escolha, a da última vez que ele anotou o exercício
+function unidade(nome, ant){ const u = (ler(K_UN) || {})[nome.trim()]; if (u === "kg" || u === "lb") return u;
+  return ant && ant.series.some(x => x && emLb(x.kg)) ? "lb" : "kg"; }
+function mudarUnidade(nome, u){ const m = ler(K_UN) || {}; m[nome.trim()] = u; guardar(K_UN, m); }
+const naoLb = {};   // "Não, é kg mesmo" (só enquanto o app está aberto)
 
 // "Como fazer" de cada exercício (planilha "Como fazer (exercícios do app)" no Drive; só as linhas com "sim" em "No app").
 // Igual para todos os alunos; fica guardado no celular para abrir sem internet.
@@ -302,6 +320,7 @@ function recorde(d, k, ex){ // recorde de hoje neste exercício contra todas as 
   const antes = h.flatMap(x => x.series), agora = [], ant = anterior(ex.nome, semanaN);
   for (let s = 1; s <= ex.series; s++){ const r = reps(d,k,s), q = kg(d,k,s), a = ant && ant.series[s-1];
     if (confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa)) continue;   // número suspeito não vira recorde
+    if (perguntaLb(d, k, s)) continue;   // esperando "Esse aparelho é em libras?"
     if (r !== "" && r > 0) agora.push({reps: r, kg: q === "" ? 0 : q}); }
   const forca = recordeDe(agora, antes), semCarga = recordeSemCarga(totalDe(agora), somasDosTreinos(h));
   const textos = [forca, semCarga].filter(Boolean).map(textoRecorde);
@@ -338,8 +357,8 @@ function recordeSemCarga(agora, antes){ // agora = totalDe do treino de hoje; an
   return agora.reps > pr ? {tipo: "reps", reps: agora.reps, antes: pr} : null;
 }
 function textoRecorde(r){
-  const f1 = n => String(Math.round(n * 10) / 10).replace(".", ",");
-  if (r.tipo === "forca") return `Recorde de força: ${fmt(r.kg)} kg × ${r.reps} (força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`;
+  if (r.tipo === "forca"){ const lb = emLb(r.kg);
+    return `Recorde de força: ${lb ? `${fmt(lb)} lb × ${r.reps} (${f1(r.kg)} kg;` : `${fmt(r.kg)} kg × ${r.reps} (`} força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`; }
   return `Recorde de repetições no total: ${r.reps} somando as séries (antes ${r.antes})`;
 }
 // dica do treinador: a desta semana ou, se não tiver, a mais recente de antes no mesmo exercício
@@ -360,6 +379,27 @@ function confere(tipo, valor, ref, faixa){
   }
   return "";
 }
+// Esqueceu de trocar para lb? Em kg, o número que dá umas 2 vezes o da última vez (1 lb = 0,45 kg) faz a pergunta.
+// Acima de 2,5 vezes já é o "Confere?" de sempre.
+function perguntaLb(d, k, s){
+  const ex = d.exercicios[k-1], ant = anterior(ex.nome, semanaN), a = ant && ant.series[s-1], q = kg(d,k,s);
+  if (!a || !(a.kg > 0) || !(q > 0) || unidade(ex.nome, ant) !== "kg" || naoLb[`${semanaN}|${d.aba}|${k}|${s}`]) return null;
+  const x = q / a.kg; return x >= 1.9 && x < 2.5 ? {q, a, semana: ant.semana} : null;
+}
+function perguntaHtml(n, k, s, p){
+  return p ? `<b>Esse aparelho é em libras?</b> Na semana ${p.semana} foi ${cargaTxt(p.a.kg)}. ${fmt(p.q)} lb = ${f1(kgDeLb(p.q))} kg.
+    <span class="acoes"><button class="btn amarelo" type="button" data-lb-sim="${k}">Sim, trocar para lb</button><button class="btn" type="button" data-lb-nao="${k}|${s}">Não, é kg mesmo</button></span>` : "";
+}
+function ligarPergunta(box){
+  box.querySelectorAll("[data-lb-sim]").forEach(b => b.onclick = () => { const d = SEM.dias[atual], k = +b.dataset.lbSim, ex = d.exercicios[k-1];
+    const reg = P.reg[d.aba] || (P.reg[d.aba] = []), row = reg[linhaReg(semanaN,k)];
+    // o que ele digitou em kg com cara de libra vira libra (a série da pergunta e as outras deste exercício nesta semana)
+    for (let s = 1; s <= ex.series; s++) if (perguntaLb(d, k, s) && row) row[2*s] = fmt3(kgDeLb(kg(d,k,s)));
+    mudarUnidade(ex.nome, "lb"); enfileirar(opTreino(d)); render(); });
+  box.querySelectorAll("[data-lb-nao]").forEach(b => b.onclick = () => { const d = SEM.dias[atual], [k, s] = b.dataset.lbNao.split("|").map(Number);
+    naoLb[`${semanaN}|${d.aba}|${k}|${s}`] = true; render(); });
+}
+const fmt3 = n => String(Math.round(Number(n)*1000)/1000).replace(".",",");
 
 // ---------- fila: tudo fica no celular até a planilha confirmar ----------
 let timerEnvio = null, enviando = false, tentativas = 0, gravacoes = 0;
@@ -514,18 +554,24 @@ function render(){
   let h = `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>`;
   if (dt) h += `<p class="nota" style="margin:-8px 0 0">${ddaaaa(dt)}</p>`;
   const desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
-  d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, semanaN); let s = "";
+  d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, semanaN), un = unidade(ex.nome, ant), lb = un === "lb"; let s = "";
+    const naUn = v => v === "" || v == null ? "" : lb ? lbDeKg(v) : emLb(v) ? Math.round(v * 10) / 10 : v;   // kg da planilha → o que o aluno vê
     for (let si = 1; si <= ex.series; si++){
-      const a = ant && ant.series[si-1], r = reps(d,k,si), q = kg(d,k,si);
+      const a = ant && ant.series[si-1], r = reps(d,k,si), q = kg(d,k,si), pg = perguntaLb(d,k,si);
       // dentro dos quadradinhos, em cinza: o que fez nesta série no último treino (pedido de 03/12/2026; antes havia a linha "Semana N: …" embaixo)
-      s += `<div class="serie${cp ? " pse" : ""}"><span>S${si}</span>${campo(`d${n}e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`d${n}e${k}s${si}k`,"kg",q,a ? fmt(a.kg) : "0",true)}${cp ? botaoPse(`d${n}e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
-        <div class="confere" id="cf-${n}-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div></div>`;
+      s += `<div class="serie${cp ? " pse" : ""}"><span>S${si}</span>${campo(`d${n}e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`d${n}e${k}s${si}k`,un,naUn(q),a ? fmt(naUn(a.kg)) : "0",true)}${cp ? botaoPse(`d${n}e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
+        <div class="conv" id="cv-${n}-${k}-${si}" ${lb && q > 0 ? "" : "hidden"}>= ${q > 0 ? f1(q) : ""} kg</div>
+        <div class="confere" id="cf-${n}-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div>
+        <div class="pergunta-lb" id="pl-${n}-${k}-${si}" ${pg ? "" : "hidden"}>${perguntaHtml(n,k,si,pg)}</div></div>`;
     }
+    const a1 = ant && ant.series.find(x => x && x.kg > 0), unAntes = a1 ? (emLb(a1.kg) ? "lb" : "kg") : un;
+    const ultimaUn = a1 && unAntes !== un ? (unAntes === "lb" ? `Última vez: ${fmt(lbDeKg(a1.kg))} lb (= ${f1(a1.kg)} kg)` : `Última vez: ${fmt(a1.kg)} kg (= ${fmt(lbDeKg(a1.kg))} lb)`) : "";
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = dicaEx(d,k,ex.nome), prog = progressao(ex.nome);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${n}-${k}">
-      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}</div></div>
+      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}</div>
       ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}
-      ${ant ? `<p class="nota ultima">Em cinza: o que você fez na semana ${ant.semana}</p>` : ""}
+      ${ant ? `<p class="nota ultima">Em cinza: o que você fez na semana ${ant.semana}${lb ? " (em libras)" : ""}</p>` : ""}
+      ${ultimaUn ? `<p class="ultima-un">${ultimaUn}</p>` : ""}
       ${ex.obs ? `<div class="obs">${esc(ex.obs)}</div>` : ""}
       ${dica ? `<div class="dica"><b>Dica do treinador${dica.semana !== semanaN ? ` (semana ${dica.semana})` : ""}:</b> ${esc(dica.texto)}</div>` : ""}
       <div class="recorde" id="rec-${n}-${k}" ${rec ? "" : "hidden"}>🏆 ${rec ? esc(rec.texto) : ""}</div>
@@ -569,8 +615,11 @@ function render(){
       const atualB = document.getElementById(b.id) || b; pintarPse(atualB, s, v); enfileirar(opTreino(d));
     }, b);
   });
-  tela.querySelectorAll("[data-repetir]").forEach(b => b.onclick = () => { const k = +b.dataset.repetir, ex = d.exercicios[k-1], ant = anterior(ex.nome, semanaN);
-    (ant ? ant.series : []).forEach((a,si) => { if (!a || si >= ex.series) return; const el = $(`d${n}e${k}s${si+1}k`); if (el && el.value === ""){ el.value = fmt(a.kg); digitou(el); } }); });
+  tela.querySelectorAll("[data-repetir]").forEach(b => b.onclick = () => { const k = +b.dataset.repetir, ex = d.exercicios[k-1], ant = anterior(ex.nome, semanaN), lb = unidade(ex.nome, ant) === "lb";
+    (ant ? ant.series : []).forEach((a,si) => { if (!a || si >= ex.series) return; const el = $(`d${n}e${k}s${si+1}k`); if (el && el.value === ""){ el.value = fmt(lb ? lbDeKg(a.kg) : a.kg); digitou(el); } }); });
+  tela.querySelectorAll("[data-un]").forEach(b => b.onclick = () => { const [k, u] = b.dataset.un.split("|"), ex = d.exercicios[+k-1];
+    if (unidade(ex.nome, anterior(ex.nome, semanaN)) === u) return; mudarUnidade(ex.nome, u); render(); });
+  ligarPergunta(tela);
   tela.querySelectorAll("[data-desc]").forEach(b => b.onclick = () => iniciar(b.dataset.desc));
   tela.querySelectorAll("[data-cf]").forEach(b => b.onclick = () => abrirComoFazer(b.dataset.cf, b));
   tela.querySelectorAll("[data-recado]").forEach(b => b.onclick = () => { const k = b.dataset.recado, box = $(`rc-${n}-${k}`); box.hidden = !box.hidden; if (!box.hidden) $(`m-${n}-${k}`).focus(); });
@@ -584,10 +633,13 @@ function digitou(inp){
   if (m){
     const k = +m[2], s = +m[3], ex = d.exercicios[k-1], reg = P.reg[d.aba] || (P.reg[d.aba] = []);
     const row = reg[linhaReg(semanaN,k)] || (reg[linhaReg(semanaN,k)] = [ex.nome]);
+    const lb = m[4] === "k" && unidade(ex.nome, anterior(ex.nome, semanaN)) === "lb";
     const v = m[4] === "r" ? (val === "" ? "" : Math.round(val)) : val;
-    row[m[4] === "r" ? 2*s-1 : 2*s] = v === "" ? "" : fmt(v);
+    row[m[4] === "r" ? 2*s-1 : 2*s] = v === "" ? "" : lb ? fmt3(kgDeLb(v)) : fmt(v);   // em lb: vai em kg, com 3 casas
     $(`ex-${n}-${k}`).classList.toggle("ok", exOk(d,k,ex));
     $(`cf-${n}-${k}-${s}`).textContent = confereSerie(d,n,k,s);
+    const cv = $(`cv-${n}-${k}-${s}`), q = kg(d,k,s); if (cv){ cv.hidden = !(lb && q > 0); cv.textContent = q > 0 ? `= ${f1(q)} kg` : ""; }
+    const pl = $(`pl-${n}-${k}-${s}`), pg = perguntaLb(d,k,s); if (pl){ pl.hidden = !pg; pl.innerHTML = perguntaHtml(n,k,s,pg); ligarPergunta(pl); }
     const el = $(`rec-${n}-${k}`), antes = el.hidden ? 0 : (el.textContent.match(/🏆/g) || []).length, rec = recorde(d,k,ex);
     el.hidden = !rec; el.textContent = rec ? "🏆 " + rec.texto : "";
     if (rec && rec.textos.length > antes){ aviso("🏆 " + rec.textos.join(" · ")); try { navigator.vibrate && navigator.vibrate(60); } catch(e){} }
@@ -732,7 +784,7 @@ function figRecorde(g, logo, r, qtd){
   while (g.measureText(nome).width > 960 && fs > 44){ fs -= 2; g.font = `800 ${fs}px Archivo, Arial`; }
   while (g.measureText(nome).width > 960 && nome.length > 4) nome = nome.slice(0, -2).trimEnd() + "…";
   g.fillText(nome, 540, 190);
-  g.fillStyle = "#FFD60A"; g.font = "900 140px Archivo, Arial"; g.fillText(`${fmt(r.kg)} KG × ${r.reps}`, 540, 350);
+  g.fillStyle = "#FFD60A"; g.font = "900 140px Archivo, Arial"; g.fillText(`${emLb(r.kg) ? f1(r.kg) : fmt(r.kg)} KG × ${r.reps}`, 540, 350);   // em kg mesmo se marcou em libras
   g.fillStyle = "rgba(250,250,250,.6)"; g.fillRect(440, 410, 200, 3);
   marcaFig(g, logo, 500, 640);
 }
@@ -804,7 +856,7 @@ function ligarAgenda(){
 function mostrarRegistro(){
   let t = `${P.nome} · Semana ${SEM.semana} (${SEM.faixa} reps)\n`;
   SEM.dias.forEach(d => { t += `\n${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}\n`;
-    d.exercicios.forEach((ex,i) => { const k = i+1, ss = []; for (let s = 1; s <= ex.series; s++){ const r = reps(d,k,s), q = kg(d,k,s), e = comPse() ? pse(d,k,s) : ""; ss.push(r !== "" ? `${r}×${fmt(q || 0)}kg${e !== "" ? ` PSE ${fmt(e)}` : ""}` : "-"); }
+    d.exercicios.forEach((ex,i) => { const k = i+1, ss = []; for (let s = 1; s <= ex.series; s++){ const r = reps(d,k,s), q = kg(d,k,s), e = comPse() ? pse(d,k,s) : ""; ss.push(r !== "" ? `${r}×${emLb(q) ? `${fmt(emLb(q))}lb` : `${fmt(q || 0)}kg`}${e !== "" ? ` PSE ${fmt(e)}` : ""}` : "-"); }
       t += `  ${ex.nome.trim()}: ${ss.join("  ")}\n`; const m = recadoEx(d,k); if (m) t += `    Recado: ${m}\n`; });
     if (d.cardio){ const c = P.cardio[SEM.semana+"|"+d.dia] || {}; t += `  Aeróbico: ${c.minutos !== "" && c.minutos != null ? c.minutos : "-"} min, ${c.bpm !== "" && c.bpm != null ? c.bpm : "-"} bpm (pedido: ${d.cardio})\n`; if (c.recado) t += `    Recado: ${c.recado}\n`; } });
   $("envio").hidden = false; $("texto").textContent = t; $("envio").scrollIntoView({behavior: "smooth"});

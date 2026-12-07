@@ -46,6 +46,12 @@ function lerPlanilha(v){
   return isFinite(n) ? n : "";
 }
 const fmt = n => n === "" || n == null ? "" : String(Math.round(Number(n)*100)/100).replace(".",",");
+// Libras (07/12/2026): o aluno pode marcar em lb no app dele; na planilha vai em kg com 3 casas (50 lb → 22,68 kg) e é por elas
+// que se sabe que foi em libras. Mesma regra do app do aluno (emLb em site/app.js; mudou lá, mude aqui).
+const LB = 0.45359237;
+function emLb(kg){ if (!(kg > 0) || Math.abs(kg * 4 - Math.round(kg * 4)) < 1e-6) return null;
+  const lb = kg / LB, meio = Math.round(lb * 2) / 2; return Math.abs(lb - meio) < 0.012 ? meio : null; }
+const kgVer = v => v === "" || v == null ? v : emLb(v) ? Math.round(v * 10) / 10 : v;   // carga marcada em lb: 1 casa em kg
 
 // ---------- memória do celular ----------
 function ler(k){ try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch(e){ return null; } }
@@ -939,8 +945,8 @@ function recordeSemCarga(agora, antes){ // agora = totalDe do treino de hoje; an
 // texto de recorde que vem do servidor (resumo): o servidor colado antes de 19/11/2026 ainda escreve só "força estimada"
 function txtRec(t){ return String(t || "").replace(/\(força estimada (?!para 1 RM)/, "(força estimada para 1 RM: "); }
 function textoRecorde(r){
-  const f1 = n => String(Math.round(n * 10) / 10).replace(".", ",");
-  if (r.tipo === "forca") return `Recorde de força: ${fmt(r.kg)} kg × ${r.reps} (força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`;
+  const f1 = n => String(Math.round(n * 10) / 10).replace(".", ","), lb = emLb(r.kg);
+  if (r.tipo === "forca") return `Recorde de força: ${lb ? `${fmt(lb)} lb × ${r.reps} (${f1(r.kg)} kg;` : `${fmt(r.kg)} kg × ${r.reps} (`} força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`;
   return `Recorde de repetições no total: ${r.reps} somando as séries (antes ${r.antes})`;
 }
 function grupos(exs){ const tem = []; let i = 0;
@@ -964,8 +970,8 @@ function renderRegistro(){
   if (!cp && d.exercicios.length) h += `<p class="sub">Para anotar a PSE (0 a 10) de cada série, cole antes o código novo do servidor (página Ligar o app do treinador).</p>`;
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, N); let s = "";
     for (let si = 1; si <= ex.series; si++){ const a = ant && ant.series[si-1], r = reps(d,k,si), q = kg(d,k,si);
-      s += `<div class="serie${cp ? " pse" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`e${k}s${si}k`,"kg",q,a ? fmt(a.kg) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
-        <div class="confere" id="cf-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div></div>`; }
+      s += `<div class="serie${cp ? " pse" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`e${k}s${si}k`,"kg",kgVer(q),a ? fmt(kgVer(a.kg)) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
+        <div class="confere" id="cf-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div>${emLb(q) ? `<div class="em-lb">${esc(primeiro(RA.nome))} marcou ${fmt(emLb(q))} lb</div>` : ""}</div>`; }
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N), prog = progressao(ex.nome);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}</div></div>
       ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}${ant ? `<p class="sub ultima">Em cinza: o que fez na semana ${ant.semana}</p>` : ""}

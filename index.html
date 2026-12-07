@@ -155,6 +155,14 @@ h2{font-family:var(--f-titulo);font-weight:800;font-size:22px;margin:0;text-tran
 .campo label{font-size:12px;color:var(--cinza);flex:0 0 auto}
 .antes{grid-column:2/-1;font-size:12px;color:var(--cinza);margin-top:-2px;font-variant-numeric:tabular-nums}
 .confere{grid-column:2/-1;font-size:12px;color:var(--amarelo);margin-top:-2px}
+.pergunta-lb[hidden]{display:none}
+.unid{flex:0 0 auto;display:flex;background:var(--preto);border:1px solid var(--linha);border-radius:999px;padding:3px;margin-left:auto;align-self:flex-start}
+.unid button{min-width:42px;min-height:34px;border:0;border-radius:999px;background:none;color:var(--cinza);font:700 14px var(--f-texto)}
+.unid button[aria-pressed="true"]{background:var(--amarelo);color:var(--preto)}
+.conv{grid-column:1/-1;text-align:right;font-family:var(--f-num);font-size:13px;color:var(--amarelo);margin-top:-2px}
+.ultima-un{margin:0;font-family:var(--f-num);font-size:14px;background:#1F1F1C;border-radius:8px;padding:7px 10px}
+.pergunta-lb{grid-column:1/-1;background:#2A2410;border:1px solid var(--amarelo);border-radius:10px;padding:10px;font-size:14px;display:flex;flex-direction:column;gap:8px}
+.pergunta-lb .acoes{display:flex;gap:8px;flex-wrap:wrap}
 .acoes{display:flex;gap:8px;flex-wrap:wrap}
 .btn{border:1px solid var(--linha);background:none;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;color:var(--branco);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 .btn.amarelo{background:var(--amarelo);color:var(--preto);border-color:var(--amarelo)}
