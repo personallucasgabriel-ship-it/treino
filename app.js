@@ -164,6 +164,7 @@ function montarDados(raw){
   P.fotosEm = raw.fotos_em ? new Date(raw.fotos_em + "T12:00:00") : null;
   P.versao = Number(raw.versao) || 0;
   P.plano = raw.plano || null; P.dieta = !!raw.dieta;   // servidor versão 15: aviso de renovação e sugestão alimentar
+  P.tecs = {}; (raw.tecnicas||[]).forEach(r => { if (txt(r[0]) && txt(r[1])) P.tecs[txt(r[0]).toUpperCase()] = txt(r[1]); });   // versão 29: "como fazer" da técnica
   P.along = raw.along && (raw.along.lista || []).length ? {lista: raw.along.lista, feitos: (raw.along.feitos || []).slice()} : null;   // versão 24
   P.abas = abasDaSemana();
   P.reg = {}; Object.keys(raw.reg||{}).forEach(L => { P.reg[L] = (raw.reg[L]||[]).map(r => r.slice()); });
@@ -568,7 +569,7 @@ function render(){
     const ultimaUn = a1 && unAntes !== un ? (unAntes === "lb" ? `Última vez: ${fmt(lbDeKg(a1.kg))} lb (= ${f1(a1.kg)} kg)` : `Última vez: ${fmt(a1.kg)} kg (= ${fmt(lbDeKg(a1.kg))} lb)`) : "";
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = dicaEx(d,k,ex.nome), prog = progressao(ex.nome);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${n}-${k}">
-      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}</div>
+      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? (P.tecs[ex.tecnica] ? `<button type="button" class="tec tec-bt" data-tec="${esc(ex.tecnica)}" aria-label="${esc(ex.tecnica)}: como fazer a técnica">${esc(ex.tecnica)}<span class="tec-i" aria-hidden="true">i</span></button>` : `<span class="tec">${esc(ex.tecnica)}</span>`) : ""}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}</div>
       ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}
       ${ant ? `<p class="nota ultima">Em cinza: o que você fez na semana ${ant.semana}${lb ? " (em libras)" : ""}</p>` : ""}
       ${ultimaUn ? `<p class="ultima-un">${ultimaUn}</p>` : ""}
@@ -622,6 +623,7 @@ function render(){
   ligarPergunta(tela);
   tela.querySelectorAll("[data-desc]").forEach(b => b.onclick = () => iniciar(b.dataset.desc));
   tela.querySelectorAll("[data-cf]").forEach(b => b.onclick = () => abrirComoFazer(b.dataset.cf, b));
+  tela.querySelectorAll("[data-tec]").forEach(b => b.onclick = () => abrirTecnica(b.dataset.tec, b));
   tela.querySelectorAll("[data-recado]").forEach(b => b.onclick = () => { const k = b.dataset.recado, box = $(`rc-${n}-${k}`); box.hidden = !box.hidden; if (!box.hidden) $(`m-${n}-${k}`).focus(); });
   $("enviar").onclick = mostrarRegistro;
 }
@@ -1405,6 +1407,22 @@ function abrirComoFazer(nome, origem){
     ${x.passos.length ? `<ol class="cf-passos">${x.passos.map(p => `<li>${esc(p)}</li>`).join("")}</ol>` : ""}
     ${x.erros.length ? `<h4 class="cf-tit">Erros mais comuns</h4>${x.erros.map(([er, ce]) => `<div class="cf-erro">${er ? `<p><span class="cf-x">Errado</span>${esc(er)}</p>` : ""}${ce ? `<p><span class="cf-ok">Certo</span>${esc(ce)}</p>` : ""}</div>`).join("")}` : ""}
     ${x.sentir ? `<h4 class="cf-tit">Onde sentir</h4><p class="cf-sentir">${esc(x.sentir)}</p>` : ""}</div>`;
+  document.body.appendChild(fundo);
+  const fechar = () => { fecharPse(); if (origem && document.body.contains(origem)) origem.focus(); };
+  fundo.onclick = ev => { if (ev.target === fundo) fechar(); };
+  fundo.querySelector(".pse-x").onclick = fechar;
+  fundo.addEventListener("keydown", ev => { if (ev.key === "Escape") fechar(); });
+  fundo.querySelector(".pse-x").focus({preventScroll: true});
+}
+
+// "Como fazer" da técnica (DROPSET, REST-PAUSE…): o texto da coluna COMO FAZER da aba TÉCNICAS do aluno (servidor versão 29)
+function abrirTecnica(nome, origem){
+  const x = P && P.tecs && P.tecs[nome]; if (!x) return;
+  fecharPse();
+  const fundo = document.createElement("div"); fundo.className = "pse-fundo"; fundo.id = "pseFundo";
+  fundo.innerHTML = `<div class="pse-folha av-folha cf-folha" role="dialog" aria-modal="true" aria-labelledby="tecTit">
+    <div class="pse-topo"><div><h3 id="tecTit">${esc(nome)}</h3><p>Como fazer a técnica</p></div><button type="button" class="pse-x" aria-label="Fechar">✕</button></div>
+    ${x.split(/\n+/).filter(t => t.trim()).map(t => `<p class="cf-sentir">${esc(t.trim())}</p>`).join("")}</div>`;
   document.body.appendChild(fundo);
   const fechar = () => { fecharPse(); if (origem && document.body.contains(origem)) origem.focus(); };
   fundo.onclick = ev => { if (ev.target === fundo) fechar(); };

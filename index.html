@@ -95,6 +95,10 @@ h2{font-family:var(--f-titulo);font-weight:800;font-size:22px;margin:0;text-tran
 .ex-nome h3{margin:0;font-size:16px;font-weight:600;line-height:1.25}
 .ex-nome p{margin:2px 0 0;font-size:13px;color:var(--cinza)}
 .tec{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--preto);background:var(--branco);border-radius:4px;padding:1px 6px;margin-top:4px}
+.tec-bt{border:0;font-family:inherit;line-height:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:1px 4px 1px 6px;position:relative}
+.tec-bt::after{content:"";position:absolute;inset:-10px -6px}
+.tec-i{display:inline-grid;place-items:center;width:13px;height:13px;border:1.5px solid currentColor;border-radius:50%;font-size:9px;font-weight:800;font-style:italic;font-family:Georgia,serif;letter-spacing:0;line-height:1}
+.tec-bt:focus-visible{outline:2px solid var(--amarelo);outline-offset:2px}
 .obs{font-size:13px;background:#1F1F1C;border-radius:8px;padding:8px 10px}
 .pse-campo{cursor:pointer;font:inherit;color:var(--branco);width:100%;min-height:42px;justify-content:space-between;gap:6px;text-align:left}
 .pse-campo .rot{font-size:12px;color:var(--cinza)}
