@@ -214,14 +214,7 @@ function telaHoje(){
   let h = `<div><div class="eyebrow">${NOMES[d]}, ${ddaaaa(hoje)}</div><h1>Hoje</h1></div>`;
   h += cartaoAvisosHoje(alunos);
 
-  // presencial que treina hoje
-  const treinam = alunos.filter(a => a.modalidade === "presencial" && a.resumo && a.resumo.periodo && a.resumo.periodo[d]).filter(a => { const c = ciclo(a); return c.entrega && hoje >= c.entrega && (!c.revisao || hoje < c.revisao); });
-  h += `<section class="secao"><header><h2>Treinam hoje</h2><span class="cont">presencial</span></header>`;
-  h += treinam.length ? `<div class="lista">${treinam.map(a => { const c = ciclo(a), L = a.resumo.periodo[d];
-      return `<div class="aluno"><span class="bola ${situacao(a)[0]}"></span><span class="meio"><h3>${esc(a.nome)}</h3><p>Treino ${L} · semana ${c.semana} de ${c.total}</p></span>
-        <a class="btn amarelo" href="#/a/${a.chave}/registrar">Registrar</a></div>`; }).join("")}</div>`
-    : `<p class="vazio">Nenhum aluno do presencial com treino marcado para hoje.</p>`;
-  h += `</section>`;
+  // "Treinam hoje" (presencial do dia) saiu em 07/12/2026, a pedido do criador
 
   // agenda
   const ev = (INICIO.agenda || []).map(e => ({...e, d: new Date(e.inicio)}));
