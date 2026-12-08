@@ -963,6 +963,16 @@ function textoRecorde(r){
   if (r.tipo === "forca") return `Recorde de força: ${lb ? `${fmt(lb)} lb × ${r.reps} (${f1(r.kg)} kg;` : `${fmt(r.kg)} kg × ${r.reps} (`} força estimada para 1 RM: ${f1(r.e1)} kg; antes ${f1(r.antes)} kg)`;
   return `Recorde de repetições no total: ${r.reps} somando as séries (antes ${r.antes})`;
 }
+// Biset, triset e giant set em bloco: posição de cada exercício no grupo (pedido de 08/12/2026)
+function blocos(exs){ const b = []; let i = 0;
+  while (i < exs.length){ const t = exs[i].tecnica, tam = SEGUIDOS[t] || 1; let j = i;
+    while (j < exs.length && j < i + tam && exs[j].tecnica === t) j++;
+    if (tam > 1 && j - i > 1) for (let k = i; k < j; k++) b[k] = {pos: k - i + 1, tam: j - i, tec: t, prox: k + 1 < j ? exs[k + 1].nome : ""};
+    i = j; } return b; }
+const NUMEXT = ["", "", "2", "3", "4", "5", "6", "7", "8", "9"];
+function abreBloco(g){ return g && g.pos === 1 ? `<div class="bloco-tec"><div class="bloco-cab"><span>${esc(g.tec)}</span>Faça os ${NUMEXT[g.tam] || g.tam} exercícios seguidos, sem descanso entre eles</div>` : ""; }
+function fechaBloco(g){ return g && g.pos === g.tam ? `</div>` : ""; }
+function posBloco(g){ return g ? `<span class="bloco-pos">${g.pos} de ${g.tam}</span>` : ""; }
 function grupos(exs){ const tem = []; let i = 0;
   while (i < exs.length){ const t = exs[i].tecnica, tam = SEGUIDOS[t] || 1; let j = i;
     while (j < exs.length && j < i + tam && exs[j].tecnica === t) j++;
@@ -979,7 +989,7 @@ function renderRegistro(){
   h += `<nav class="dias" role="tablist" aria-label="Dias">${SEM.dias.map((d,n) => `<button type="button" class="dia${diaFeito(n) ? " feito" : ""}${estaSemana && d.dia === hoje ? " hoje" : ""}" role="tab" aria-selected="${n === atual}" data-dia="${n}"><small>${estaSemana && d.dia === hoje ? "HOJE" : d.dia}</small><strong>${d.treino || "♥"}</strong></button>`).join("")}</nav>`;
   const d = SEM.dias[atual];
   if (!d){ corpo.innerHTML = h + `<p class="vazio">Nenhum treino na periodização desta semana.</p>`; ligarRegistro(); return; }
-  const dt = dataDoDia(N, d.dia), REST = descanso(SEM.faixa), desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
+  const dt = dataDoDia(N, d.dia), REST = descanso(SEM.faixa), bl = blocos(d.exercicios), desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
   h += `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>${dt ? `<p class="sub" style="margin-top:-8px">${ddaaaa(dt)}${d.aba !== d.treino && d.treino ? ` · anotado na aba Registro ${d.aba}` : ""}</p>` : ""}`;
   if (!cp && d.exercicios.length) h += `<p class="sub">Para anotar a PSE (0 a 10) de cada série, cole antes o código novo do servidor (página Ligar o app do treinador).</p>`;
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, N); let s = "";
@@ -988,15 +998,16 @@ function renderRegistro(){
       s += `${stec.includes(si) ? `<div class="tec-serie"><span>${esc(ex.tecnica)}</span> nesta série</div>` : ""}<div class="serie${cp ? " pse" : ""}${stec.includes(si) ? " com-tec" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`e${k}s${si}k`,"kg",kgVer(q),a ? fmt(kgVer(a.kg)) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
         <div class="confere" id="cf-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div>${emLb(q) ? `<div class="em-lb">${esc(primeiro(RA.nome))} marcou ${fmt(emLb(q))} lb</div>` : ""}</div>`; }
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N), prog = progressao(ex.nome);
-    h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}</div></div>
+    const g = bl[i]; h += abreBloco(g);
+    h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}${posBloco(g)}</div></div>
       ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}${ant ? `<p class="sub ultima">Em cinza: o que fez na semana ${ant.semana}</p>` : ""}
       ${ex.obs ? `<div class="obs">${esc(ex.obs)}</div>` : ""}${msg ? `<div class="recmsg">Recado do aluno: “${esc(msg)}”</div>` : ""}
       <div class="recorde" id="rec-${k}" ${rec ? "" : "hidden"}>🏆 ${rec ? esc(rec) : ""}</div><div class="series">${s}</div>
       <div class="acoes">${ant ? `<button class="btn" type="button" data-repetir="${k}">Mesma carga da semana ${ant.semana}</button>` : ""}
-        ${desc[i] ? `<button class="btn amarelo" type="button" data-desc="${esc(ex.nome)}">Descanso ${mmss(REST)}</button>` : `<span class="sub">Sem descanso: direto para o próximo.</span>`}
+        ${desc[i] ? `<button class="btn amarelo" type="button" data-desc="${esc(ex.nome)}">Descanso ${mmss(REST)}</button>` : `<span class="sub">${g && g.prox ? `Sem descanso: direto para o próximo, ${esc(g.prox.trim())}.` : "Sem descanso: direto para o próximo."}</span>`}
         ${ex.video ? `<a class="btn" href="${esc(ex.video)}" target="_blank" rel="noopener">▶ Vídeo</a>` : ""}
         <button class="btn${dica ? " tem" : ""}" type="button" data-dica="${k}">💬 Dica para o aluno</button></div>
-      <div class="dicabox" id="dc-${k}" ${dica ? "" : "hidden"}><textarea id="dica-${k}" maxlength="300" placeholder="${esc(dAnt ? `Semana ${dAnt.semana}: ${dAnt.texto}` : "Ex.: semana que vem sobe 2 kg; desce em 3 segundos")}">${esc(dica)}</textarea><small>${esc(primeiro(RA.nome))} vê esta dica no app, na semana ${N}${dAnt && !dica ? `. Sem dica nova, continua valendo a da semana ${dAnt.semana}` : ""}.</small></div></article>`; });
+      <div class="dicabox" id="dc-${k}" ${dica ? "" : "hidden"}><textarea id="dica-${k}" maxlength="300" placeholder="${esc(dAnt ? `Semana ${dAnt.semana}: ${dAnt.texto}` : "Ex.: semana que vem sobe 2 kg; desce em 3 segundos")}">${esc(dica)}</textarea><small>${esc(primeiro(RA.nome))} vê esta dica no app, na semana ${N}${dAnt && !dica ? `. Sem dica nova, continua valendo a da semana ${dAnt.semana}` : ""}.</small></div></article>` + fechaBloco(g); });
   if (d.cardio){ const c = P.cardio[N+"|"+d.dia] || {};
     h += `<div class="ex"><div class="ex-top"><span class="num">♥</span><div class="ex-nome"><h3>Aeróbico</h3><p>${esc(d.cardio)}</p></div></div><div class="cardio">${campo("cmin","min",c.minutos ?? "","0")}${campo("cbpm","bpm",c.bpm ?? "","0")}</div>${c.recado ? `<div class="recmsg">Recado do aluno: “${esc(c.recado)}”</div>` : ""}</div>`; }
   h += `<p class="sub">Cada número vai sozinho para a planilha de ${esc(primeiro(RA.nome))} (abas Registro). Sem internet, fica guardado no celular e vai quando o sinal voltar.</p>`;

@@ -483,6 +483,16 @@ function mostrarStatus(estado, detalhe){
 }
 
 // ---------- tela ----------
+// Biset, triset e giant set em bloco: posição de cada exercício no grupo (pedido de 08/12/2026)
+function blocos(exs){ const b = []; let i = 0;
+  while (i < exs.length){ const t = exs[i].tecnica, tam = SEGUIDOS[t] || 1; let j = i;
+    while (j < exs.length && j < i + tam && exs[j].tecnica === t) j++;
+    if (tam > 1 && j - i > 1) for (let k = i; k < j; k++) b[k] = {pos: k - i + 1, tam: j - i, tec: t, prox: k + 1 < j ? exs[k + 1].nome : ""};
+    i = j; } return b; }
+const NUMEXT = ["", "", "2", "3", "4", "5", "6", "7", "8", "9"];
+function abreBloco(g){ return g && g.pos === 1 ? `<div class="bloco-tec"><div class="bloco-cab"><span>${esc(g.tec)}</span>Faça os ${NUMEXT[g.tam] || g.tam} exercícios seguidos, sem descanso entre eles</div>` : ""; }
+function fechaBloco(g){ return g && g.pos === g.tam ? `</div>` : ""; }
+function posBloco(g){ return g ? `<span class="bloco-pos">${g.pos} de ${g.tam}</span>` : ""; }
 function grupos(exs){ const tem = []; let i = 0;
   while (i < exs.length){ const t = exs[i].tecnica, tam = SEGUIDOS[t] || 1; let j = i;
     while (j < exs.length && j < i + tam && exs[j].tecnica === t) j++;
@@ -568,7 +578,7 @@ function render(){
   const dt = dataDoDia(semanaN, d.dia);
   let h = `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>`;
   if (dt) h += `<p class="nota" style="margin:-8px 0 0">${ddaaaa(dt)}</p>`;
-  const desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
+  const bl = blocos(d.exercicios), desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, semanaN), un = unidade(ex.nome, ant), lb = un === "lb"; let s = "";
     const naUn = v => v === "" || v == null ? "" : lb ? lbDeKg(v) : emLb(v) ? Math.round(v * 10) / 10 : v;   // kg da planilha → o que o aluno vê
     const stec = seriesDaTecnica(ex, ex.series);
@@ -583,8 +593,9 @@ function render(){
     const a1 = ant && ant.series.find(x => x && x.kg > 0), unAntes = a1 ? (emLb(a1.kg) ? "lb" : "kg") : un;
     const ultimaUn = a1 && unAntes !== un ? (unAntes === "lb" ? `Última vez: ${fmt(lbDeKg(a1.kg))} lb (= ${f1(a1.kg)} kg)` : `Última vez: ${fmt(a1.kg)} kg (= ${fmt(lbDeKg(a1.kg))} lb)`) : "";
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = dicaEx(d,k,ex.nome), prog = progressao(ex.nome);
+    const g = bl[i]; h += abreBloco(g);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${n}-${k}">
-      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? (P.tecs[ex.tecnica] ? `<button type="button" class="tec tec-bt" data-tec="${esc(ex.tecnica)}" aria-label="${esc(ex.tecnica)}: como fazer a técnica">${esc(ex.tecnica)}<span class="tec-i" aria-hidden="true">i</span></button>` : `<span class="tec">${esc(ex.tecnica)}</span>`) : ""}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}</div>
+      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? (P.tecs[ex.tecnica] ? `<button type="button" class="tec tec-bt" data-tec="${esc(ex.tecnica)}" aria-label="${esc(ex.tecnica)}: como fazer a técnica">${esc(ex.tecnica)}<span class="tec-i" aria-hidden="true">i</span></button>` : `<span class="tec">${esc(ex.tecnica)}</span>`) : ""}${posBloco(g)}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}</div>
       ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}
       ${ant ? `<p class="nota ultima">Em cinza: o que você fez na semana ${ant.semana}${lb ? " (em libras)" : ""}</p>` : ""}
       ${ultimaUn ? `<p class="ultima-un">${ultimaUn}</p>` : ""}
@@ -595,11 +606,11 @@ function render(){
       <div class="recado" id="rc-${n}-${k}" ${msg ? "" : "hidden"}><textarea id="m-${n}-${k}" maxlength="300" placeholder="Ex.: máquina ocupada, troquei pelo halter; senti o ombro na 3ª série">${esc(msg)}</textarea><small>O seu treinador vê este recado na sua planilha.</small></div>
       <div class="acoes">
         ${ant ? `<button class="btn" type="button" data-repetir="${k}">Mesma carga da semana ${ant.semana}</button>` : ""}
-        ${desc[i] ? `<button class="btn amarelo" type="button" data-desc="${esc(ex.nome)}">Descanso ${mmss(REST)}</button>` : `<span class="nota">Sem descanso: vá direto para o próximo.</span>`}
+        ${desc[i] ? `<button class="btn amarelo" type="button" data-desc="${esc(ex.nome)}">Descanso ${mmss(REST)}</button>` : `<span class="nota">${g && g.prox ? `Sem descanso: vá direto para o próximo, ${esc(g.prox.trim())}.` : "Sem descanso: vá direto para o próximo."}</span>`}
         <button class="btn" type="button" data-cf="${esc(ex.nome.trim())}" ${CF[ex.nome.trim()] ? "" : "hidden"}>Como fazer</button>
         ${ex.video ? `<a class="btn" href="${esc(ex.video)}" target="_blank" rel="noopener">▶ Vídeo</a>` : ""}
         <button class="btn${msg ? " tem" : ""}" type="button" data-recado="${k}">${msg ? "✎ Recado" : "✎ Recado para o treinador"}</button>
-      </div></article>`; });
+      </div></article>` + fechaBloco(g); });
   if (d.cardio){ const c = P.cardio[semanaN+"|"+d.dia] || {};
     h += `<div class="ex" id="cardio"><div class="ex-top"><span class="num">♥</span><div class="ex-nome"><h3>Aeróbico</h3><p>${esc(d.cardio)}</p></div></div>
       <div class="cardio">${campo(`c${n}min`,"min",c.minutos ?? "","0")}${campo(`c${n}bpm`,"bpm",c.bpm ?? "","0")}</div>
