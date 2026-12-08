@@ -10,6 +10,20 @@ const SEMANA_JS = ["DOM","SEG","TER","QUA","QUI","SEX","SAB"];
 const NOMES = {DOM:"Domingo",SEG:"Segunda",TER:"Terça",QUA:"Quarta",QUI:"Quinta",SEX:"Sexta",SAB:"Sábado"};
 const OFFSET = {SEG:0,TER:1,QUA:2,QUI:3,SEX:4,SAB:5,DOM:6};
 const SEGUIDOS = {BISET:2, TRISET:3, "GIANT SET":99};
+// Séries em que vale a técnica de 1 exercício só (DROPSET, REST-PAUSE…), lidas da observação, como no PDF:
+// "na última série", "nas 2 últimas", "nas séries 3 e 4", "na 3ª série". Sem nada disso, todas. (Pedido de 08/12/2026.)
+function seriesDaTecnica(ex, n){
+  if (!ex.tecnica || (SEGUIDOS[ex.tecnica] || 1) > 1 || !n) return [];
+  const t = String(ex.obs || "").toLowerCase(), todas = Array.from({length: n}, (_, i) => i + 1);
+  const NUM = {duas: 2, dois: 2, "três": 3, tres: 3, quatro: 4};
+  let m = /(\d+|duas|dois|três|tres|quatro)\s+[uú]ltimas/.exec(t);
+  if (m){ const q = Math.min(n, NUM[m[1]] || +m[1]); return todas.slice(n - q); }
+  if (/[uú]ltima\s+s[eé]rie|na\s+[uú]ltima\b/.test(t)) return [n];
+  if (/primeira\s+s[eé]rie/.test(t)) return [1];
+  m = /s[eé]ries?\s+(\d+(?:\s*(?:,|e)\s*\d+)*)/.exec(t) || /((?:\d+\s*[ªa°º]\s*(?:,|e)?\s*)+)s[eé]ries?/.exec(t);
+  if (m){ const l = (m[1].match(/\d+/g) || []).map(Number).filter(x => x >= 1 && x <= n); if (l.length) return l; }
+  return todas;
+}
 const COL_RECADO = 14;
 const COL_PSE = 15;      // colunas Q a U: PSE (0 a 10) de cada série; série s na coluna COL_PSE + s (desde 13/11/2026)
 const PSE_DESDE = 6;     // versão do servidor que grava a PSE
@@ -969,8 +983,9 @@ function renderRegistro(){
   h += `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>${dt ? `<p class="sub" style="margin-top:-8px">${ddaaaa(dt)}${d.aba !== d.treino && d.treino ? ` · anotado na aba Registro ${d.aba}` : ""}</p>` : ""}`;
   if (!cp && d.exercicios.length) h += `<p class="sub">Para anotar a PSE (0 a 10) de cada série, cole antes o código novo do servidor (página Ligar o app do treinador).</p>`;
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, N); let s = "";
+    const stec = seriesDaTecnica(ex, ex.series);
     for (let si = 1; si <= ex.series; si++){ const a = ant && ant.series[si-1], r = reps(d,k,si), q = kg(d,k,si);
-      s += `<div class="serie${cp ? " pse" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`e${k}s${si}k`,"kg",kgVer(q),a ? fmt(kgVer(a.kg)) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
+      s += `${stec.includes(si) ? `<div class="tec-serie"><span>${esc(ex.tecnica)}</span> nesta série</div>` : ""}<div class="serie${cp ? " pse" : ""}${stec.includes(si) ? " com-tec" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`e${k}s${si}k`,"kg",kgVer(q),a ? fmt(kgVer(a.kg)) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
         <div class="confere" id="cf-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div>${emLb(q) ? `<div class="em-lb">${esc(primeiro(RA.nome))} marcou ${fmt(emLb(q))} lb</div>` : ""}</div>`; }
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N), prog = progressao(ex.nome);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}</div></div>
