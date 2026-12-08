@@ -980,6 +980,35 @@ function grupos(exs){ const tem = []; let i = 0;
 function campo(id, rot, val, ph, dec){
   return `<div class="campo"><input id="${id}" inputmode="${dec ? "decimal" : "numeric"}" enterkeyhint="next" autocomplete="off" value="${val === "" ? "" : fmt(val)}" placeholder="${esc(ph)}" aria-label="${rot}"><label for="${id}">${rot}</label></div>`;
 }
+// Exercício fechado (só nome, séries e reps): fecha sozinho quando o aluno termina e começa o próximo; "Ver o treino todo"
+// fecha todos; um toque abre ou fecha. Biset e triset fecham juntos. Só na memória do app (pedido de 08/12/2026, igual ao app do aluno).
+const ABRIR = {}, LISTA = {}; let ATIVO = "";
+const chaveDia = () => (RA ? RA.chave : "") + "|" + semanaN + "|" + atual;
+function grupoDe(bl, i){ const g = bl[i]; if (!g) return [i]; const ini = i - g.pos + 1; return Array.from({length: g.tam}, (_, j) => ini + j); }
+function estaFechado(d, bl, i){
+  const man = (ABRIR[chaveDia()] || {})[i]; if (man !== undefined) return !man;
+  const gr = grupoDe(bl, i); if (ATIVO === chaveDia() + "|" + gr[0]) return false;
+  if (LISTA[chaveDia()]) return true;
+  return gr.every(j => exOk(d, j+1, d.exercicios[j]));
+}
+function aplicarFechados(){
+  const n = atual, d = SEM && SEM.dias[n]; if (!d) return; const bl = blocos(d.exercicios);
+  d.exercicios.forEach((ex, i) => { const el = $(`ex-${i+1}`); if (!el) return; const f = estaFechado(d, bl, i);
+    el.classList.toggle("fechado", f); const b = el.querySelector(".ex-abre"); if (b) b.setAttribute("aria-expanded", String(!f)); });
+  const vt = $("verTudo"); if (vt) vt.textContent = LISTA[chaveDia()] ? "Abrir todos" : "Ver o treino todo";
+}
+function mexeuNoExercicio(ev){
+  const art = ev.target.closest && ev.target.closest("article.ex"); if (!art || ev.target.closest(".ex-top")) return;
+  const m = /^ex-(\d+)$/.exec(art.id); if (!m || !SEM || !$("corpo") || !$("corpo").contains(art)) return;
+  const d = SEM.dias[atual]; if (!d) return; const bl = blocos(d.exercicios), novo = chaveDia() + "|" + grupoDe(bl, +m[1] - 1)[0];
+  if (novo === ATIVO) return;
+  if (ATIVO.startsWith(chaveDia() + "|")){ const velho = +ATIVO.split("|")[3], ab = ABRIR[chaveDia()] || {};   // o que ele abriu à mão volta a fechar
+    grupoDe(bl, velho).forEach(j => { if (ab[j] === true) delete ab[j]; }); }
+  ATIVO = novo; aplicarFechados();
+}
+document.addEventListener("focusin", mexeuNoExercicio);
+document.addEventListener("pointerdown", mexeuNoExercicio);
+
 function renderRegistro(){
   const corpo = $("corpo"); if (!corpo) return;
   const N = semanaN, ini = dataDoDia(N,"SEG"), fim = dataDoDia(N,"DOM"), hoje = SEMANA_JS[new Date().getDay()], estaSemana = semanaDe(hojeZero()) === N;
@@ -991,6 +1020,7 @@ function renderRegistro(){
   if (!d){ corpo.innerHTML = h + `<p class="vazio">Nenhum treino na periodização desta semana.</p>`; ligarRegistro(); return; }
   const dt = dataDoDia(N, d.dia), REST = descanso(SEM.faixa), bl = blocos(d.exercicios), desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
   h += `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>${dt ? `<p class="sub" style="margin-top:-8px">${ddaaaa(dt)}${d.aba !== d.treino && d.treino ? ` · anotado na aba Registro ${d.aba}` : ""}</p>` : ""}`;
+  if (d.exercicios.length > 1) h += `<button class="btn ver-tudo" type="button" id="verTudo">${LISTA[chaveDia()] ? "Abrir todos" : "Ver o treino todo"}</button>`;
   if (!cp && d.exercicios.length) h += `<p class="sub">Para anotar a PSE (0 a 10) de cada série, cole antes o código novo do servidor (página Ligar o app do treinador).</p>`;
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, N); let s = "";
     const stec = seriesDaTecnica(ex, ex.series);
@@ -998,8 +1028,8 @@ function renderRegistro(){
       s += `${stec.includes(si) ? `<div class="tec-serie"><span>${esc(ex.tecnica)}</span> nesta série</div>` : ""}<div class="serie${cp ? " pse" : ""}${stec.includes(si) ? " com-tec" : ""}"><span>S${si}</span>${campo(`e${k}s${si}r`,"reps",r,a ? fmt(a.reps) : lo)}${campo(`e${k}s${si}k`,"kg",kgVer(q),a ? fmt(kgVer(a.kg)) : "0",true)}${cp ? botaoPse(`e${k}s${si}p`, k, si, pse(d,k,si), a ? a.pse : "") : ""}
         <div class="confere" id="cf-${k}-${si}">${esc(confere("kg", q, a ? {kg: a.kg, semana: ant.semana} : null) || confere("reps", r, null, SEM.faixa))}</div>${emLb(q) ? `<div class="em-lb">${esc(primeiro(RA.nome))} marcou ${fmt(emLb(q))} lb</div>` : ""}</div>`; }
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N), prog = progressao(ex.nome);
-    const g = bl[i]; h += abreBloco(g);
-    h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}${posBloco(g)}</div></div>
+    const g = bl[i], fch = estaFechado(d, bl, i); h += abreBloco(g);
+    h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}${fch ? " fechado" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}${posBloco(g)}</div><button type="button" class="ex-abre" data-abre="${i}" aria-expanded="${!fch}" aria-label="Abrir ou fechar: ${esc(ex.nome.trim())}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}${ant ? `<p class="sub ultima">Em cinza: o que fez na semana ${ant.semana}</p>` : ""}
       ${ex.obs ? `<div class="obs">${esc(ex.obs)}</div>` : ""}${msg ? `<div class="recmsg">Recado do aluno: “${esc(msg)}”</div>` : ""}
       <div class="recorde" id="rec-${k}" ${rec ? "" : "hidden"}>🏆 ${rec ? esc(rec) : ""}</div><div class="series">${s}</div>
@@ -1027,6 +1057,15 @@ function ligarRegistro(){
   });
   corpo.querySelectorAll("[data-repetir]").forEach(b => b.onclick = () => { const k = +b.dataset.repetir, ex = d.exercicios[k-1], ant = anterior(ex.nome, semanaN);
     (ant ? ant.series : []).forEach((a,si) => { if (!a || si >= ex.series) return; const el = $(`e${k}s${si+1}k`); if (el && el.value === ""){ el.value = fmt(a.kg); digitou(el); } }); });
+  corpo.querySelectorAll(".ex-top").forEach(t => t.onclick = ev => {
+    const bt = ev.target.closest("button"); if (bt && !bt.classList.contains("ex-abre")) return;
+    const i = +t.querySelector(".ex-abre").dataset.abre, bl = blocos(d.exercicios), f = estaFechado(d, bl, i), ab = ABRIR[chaveDia()] || (ABRIR[chaveDia()] = {});
+    grupoDe(bl, i).forEach(j => ab[j] = f);
+    aplicarFechados();
+  });
+  if ($("verTudo")) $("verTudo").onclick = () => { const c = chaveDia(), lista = !LISTA[c]; LISTA[c] = lista; ATIVO = "";
+    ABRIR[c] = {}; if (!lista) d.exercicios.forEach((_, i) => ABRIR[c][i] = true);
+    aplicarFechados(); };
   corpo.querySelectorAll("[data-desc]").forEach(b => b.onclick = () => iniciar(b.dataset.desc));
   corpo.querySelectorAll("[data-dica]").forEach(b => b.onclick = () => {
     if ((INICIO.versao || 0) < 4){ aviso("Para mandar dicas, cole antes o código novo do servidor (página Ligar o app do treinador)."); return; }
