@@ -471,8 +471,8 @@ function mostrarStatus(estado, detalhe){
     ok: ultimaGravacao ? `Tudo salvo na sua planilha (${h(ultimaGravacao)})` : "Ligado à sua planilha",
     local: "Guardado no celular. Enviando para a planilha…",
     salvando: "Enviando para a planilha…",
-    offline: `Sem internet: ${n} ${n === 1 ? "treino guardado" : "treinos guardados"} no celular. Envio sozinho quando a internet voltar.`,
-    erro: "Não consegui enviar agora. Está guardado no celular; tento de novo sozinho. Toque para tentar já.",
+    offline: `Sem internet: ${n} ${n === 1 ? "treino guardado" : "treinos guardados"} no celular. Não feche o app: quando a internet voltar, eu salvo.`,
+    erro: "Não consegui enviar agora. Está guardado no celular e tento de novo sozinho. Não feche o app. Toque para tentar já.",
     "erro-servidor": `A planilha não aceitou: ${detalhe || "erro"}. Está guardado no celular. Toque para tentar de novo.`,
     atualizando: "Atualizando o treino…",
     velho: "Sem internet: mostrando o treino guardado no celular."
@@ -480,7 +480,47 @@ function mostrarStatus(estado, detalhe){
   s.textContent = textos[estado] || textos.ok;
   s.className = "status " + ({ok:"ok", local:"local", salvando:"salvando", offline:"local", erro:"erro", "erro-servidor":"erro", atualizando:"salvando", velho:"local"}[estado] || "");
   if (estado.startsWith("erro")) s.onclick = () => { tentativas = 0; enviar(); };
+  semInternet(estado, n);
 }
+
+// ---------- internet caiu: aviso na frente do treino até salvar (pedido do criador, 08/12/2026) ----------
+// Um aluno fechou o app sem internet e o treino não foi para a planilha. Agora: o aviso com o ícone de atenção pede
+// para continuar o treino e só fechar o app depois do "Tudo salvo"; ele só sai no "Entendi". Abre 5 s depois da falha
+// (internet que pisca e volta não abre nada) e no máximo a cada 30 min; a faixa amarela no topo fica enquanto houver
+// treino sem salvar (tocar nela abre o aviso de novo). Salvou: "Tudo salvo… Agora pode fechar o app."
+const icone = (tri, marca) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20.5h20L12 3z" fill="${tri}" stroke="${tri}" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="${marca}" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.4" fill="${marca}"/></svg>`;
+let problema = "", timerAlerta = null, alertaEm = 0;
+function semInternet(estado, n){
+  if (n > 0 && (estado === "offline" || estado.startsWith("erro"))){
+    problema = estado === "erro-servidor" ? "servidor" : "rede"; faixaSemRede();
+    if (!timerAlerta && !$("alertaFundo") && Date.now() - alertaEm > 30*60*1000)
+      timerAlerta = setTimeout(() => { timerAlerta = null; if (problema && Object.keys(FILA).length) abrirAlerta(); }, 5000);
+  } else if (!n && problema){
+    problema = ""; clearTimeout(timerAlerta); timerAlerta = null; faixaSemRede(); fecharAlerta();
+    aviso("✓ Tudo salvo na sua planilha. Agora pode fechar o app.", 6000);
+  }
+}
+function faixaSemRede(){
+  const f = $("semRede"); if (!f) return;
+  f.hidden = !problema; document.body.classList.toggle("com-faixa", !!problema);
+  if (problema){ f.innerHTML = icone("#0B0B0B", "#FFD60A") + (problema === "rede" ? "Sem internet: não feche o app até salvar" : "Ainda não salvei: não feche o app"); f.onclick = abrirAlerta; }
+}
+function abrirAlerta(){
+  if ($("alertaFundo")) return; alertaEm = Date.now();
+  const rede = problema !== "servidor";
+  const f = document.createElement("div"); f.className = "alerta-fundo"; f.id = "alertaFundo";
+  f.innerHTML = `<div class="alerta" role="alertdialog" aria-modal="true" aria-labelledby="alertaTit" aria-describedby="alertaTxt">${icone("#FFD60A", "#0B0B0B")}
+    <h2 id="alertaTit">${rede ? "Sua internet caiu" : "Não consegui salvar agora"}</h2>
+    <div id="alertaTxt" style="display:flex;flex-direction:column;gap:10px">
+      <p>Pode continuar o treino normalmente. O que você anotar fica guardado no celular.</p>
+      <p class="forte">Só não feche o app quando terminar o treino.</p>
+      <p>${rede ? "Quando a internet voltar, eu salvo na sua planilha." : "Eu tento de novo sozinho."} Feche o app só depois que aparecer <b>Tudo salvo</b> na tela.</p>
+    </div>
+    <button type="button" class="btn amarelo" id="alertaOk">Entendi</button></div>`;
+  document.body.appendChild(f);
+  $("alertaOk").onclick = fecharAlerta; $("alertaOk").focus({preventScroll: true});
+}
+function fecharAlerta(){ const f = $("alertaFundo"); if (f) f.remove(); }
 
 // ---------- tela ----------
 // Biset, triset e giant set em bloco: posição de cada exercício no grupo (pedido de 08/12/2026)
@@ -732,7 +772,7 @@ function escreveuRecado(t){
 function contagem(){ const d = SEM.dias[atual], el = $("cont"); if (!el) return; if (!d.exercicios.length){ el.textContent = ""; return; }
   el.textContent = `${d.exercicios.filter((ex,i) => exOk(d,i+1,ex)).length} de ${d.exercicios.length} feitos`; }
 let toastT = null;
-function aviso(t){ const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3500); }
+function aviso(t, ms){ const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, ms || 3500); }
 $("semAnt").onclick = () => { if (semanaN > 1) montarSemana(semanaN-1); };
 $("semProx").onclick = () => { if (semanaN < 12) montarSemana(semanaN+1); };
 

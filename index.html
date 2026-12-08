@@ -310,6 +310,20 @@ h2{font-family:var(--f-titulo);font-weight:800;font-size:22px;margin:0;text-tran
 .av-item p{margin:0;font-size:14px;color:#D9D8D2}
 .aviso-card .av-linha select{flex:0 0 auto}
 .aviso-card.destaque{border:2px solid var(--amarelo)}
+/* internet caiu: aviso na frente do treino e faixa no topo até salvar (pedido de 08/12/2026) */
+.alerta-fundo{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:20px}
+.alerta{width:100%;max-width:420px;background:var(--carvao);border:2px solid var(--amarelo);border-radius:18px;padding:22px 20px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;animation:alertaEntra .18s ease-out}
+@keyframes alertaEntra{from{transform:scale(.94);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.alerta{animation:none}}
+.alerta svg{width:56px;height:56px}
+.alerta h2{margin:0;font-family:var(--f-titulo);font-size:22px}
+.alerta p{margin:0;font-size:15px;color:#D9D8D2;text-wrap:balance}
+.alerta p.forte{color:var(--preto);background:var(--amarelo);font-weight:700;border-radius:10px;padding:8px 12px;width:100%}
+.alerta p b{color:var(--verde)}
+.alerta .btn{margin-top:6px;font-size:16px;padding:11px 28px}
+.sem-rede{position:fixed;left:0;right:0;top:0;z-index:35;background:var(--amarelo);color:var(--preto);border:0;font-weight:700;font-size:13px;padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+.sem-rede svg{width:18px;height:18px;flex:none}
+body.com-faixa{padding-top:calc(40px + env(safe-area-inset-top,0px))}
 </style>
 </head>
 <body>
@@ -358,6 +372,7 @@ h2{font-family:var(--f-titulo);font-weight:800;font-size:22px;margin:0;text-tran
 </div>
 <nav class="baixo" id="abas" aria-label="Partes do app" hidden></nav>
 <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+<button type="button" class="sem-rede" id="semRede" hidden></button>
 
 <script src="app.js"></script>
 </body>
