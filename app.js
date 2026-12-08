@@ -571,6 +571,35 @@ function cardInstalar(){
 }
 async function instalarAndroid(){ if (!promptInstalar) return; promptInstalar.prompt(); try { await promptInstalar.userChoice; } catch(e){} promptInstalar = null; avisos(); }
 
+// Exercício fechado (só nome, séries e reps): fecha sozinho quando o aluno termina e começa o próximo; "Ver o treino todo"
+// fecha todos; um toque abre ou fecha. Biset e triset fecham juntos. Só na memória do app (pedido de 08/12/2026).
+const ABRIR = {}, LISTA = {}; let ATIVO = "";
+const chaveDia = () => semanaN + "|" + atual;
+function grupoDe(bl, i){ const g = bl[i]; if (!g) return [i]; const ini = i - g.pos + 1; return Array.from({length: g.tam}, (_, j) => ini + j); }
+function estaFechado(d, bl, i){
+  const man = (ABRIR[chaveDia()] || {})[i]; if (man !== undefined) return !man;
+  const gr = grupoDe(bl, i); if (ATIVO === chaveDia() + "|" + gr[0]) return false;
+  if (LISTA[chaveDia()]) return true;
+  return gr.every(j => exOk(d, j+1, d.exercicios[j]));
+}
+function aplicarFechados(){
+  const n = atual, d = SEM && SEM.dias[n]; if (!d) return; const bl = blocos(d.exercicios);
+  d.exercicios.forEach((ex, i) => { const el = $(`ex-${n}-${i+1}`); if (!el) return; const f = estaFechado(d, bl, i);
+    el.classList.toggle("fechado", f); const b = el.querySelector(".ex-abre"); if (b) b.setAttribute("aria-expanded", String(!f)); });
+  const vt = $("verTudo"); if (vt) vt.textContent = LISTA[chaveDia()] ? "Abrir todos" : "Ver o treino todo";
+}
+function mexeuNoExercicio(ev){
+  const art = ev.target.closest && ev.target.closest("article.ex"); if (!art || ev.target.closest(".ex-top")) return;
+  const m = /^ex-(\d+)-(\d+)$/.exec(art.id); if (!m || +m[1] !== atual) return;
+  const d = SEM.dias[atual], bl = blocos(d.exercicios), novo = chaveDia() + "|" + grupoDe(bl, +m[2] - 1)[0];
+  if (novo === ATIVO) return;
+  if (ATIVO.startsWith(chaveDia() + "|")){ const velho = +ATIVO.split("|")[2], ab = ABRIR[chaveDia()] || {};   // o que ele abriu à mão volta a fechar
+    grupoDe(bl, velho).forEach(j => { if (ab[j] === true) delete ab[j]; }); }
+  ATIVO = novo; aplicarFechados();
+}
+document.addEventListener("focusin", mexeuNoExercicio);
+document.addEventListener("pointerdown", mexeuNoExercicio);
+
 function render(){
   abasDias(); avisos();
   const n = atual, d = SEM.dias[n], tela = $("tela"), REST = descanso(SEM.faixa);
@@ -578,6 +607,7 @@ function render(){
   const dt = dataDoDia(semanaN, d.dia);
   let h = `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>`;
   if (dt) h += `<p class="nota" style="margin:-8px 0 0">${ddaaaa(dt)}</p>`;
+  if (d.exercicios.length > 1) h += `<button class="btn ver-tudo" type="button" id="verTudo">${LISTA[chaveDia()] ? "Abrir todos" : "Ver o treino todo"}</button>`;
   const bl = blocos(d.exercicios), desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, semanaN), un = unidade(ex.nome, ant), lb = un === "lb"; let s = "";
     const naUn = v => v === "" || v == null ? "" : lb ? lbDeKg(v) : emLb(v) ? Math.round(v * 10) / 10 : v;   // kg da planilha → o que o aluno vê
@@ -593,9 +623,9 @@ function render(){
     const a1 = ant && ant.series.find(x => x && x.kg > 0), unAntes = a1 ? (emLb(a1.kg) ? "lb" : "kg") : un;
     const ultimaUn = a1 && unAntes !== un ? (unAntes === "lb" ? `Última vez: ${fmt(lbDeKg(a1.kg))} lb (= ${f1(a1.kg)} kg)` : `Última vez: ${fmt(a1.kg)} kg (= ${fmt(lbDeKg(a1.kg))} lb)`) : "";
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = dicaEx(d,k,ex.nome), prog = progressao(ex.nome);
-    const g = bl[i]; h += abreBloco(g);
-    h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}" id="ex-${n}-${k}">
-      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? (P.tecs[ex.tecnica] ? `<button type="button" class="tec tec-bt" data-tec="${esc(ex.tecnica)}" aria-label="${esc(ex.tecnica)}: como fazer a técnica">${esc(ex.tecnica)}<span class="tec-i" aria-hidden="true">i</span></button>` : `<span class="tec">${esc(ex.tecnica)}</span>`) : ""}${posBloco(g)}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}</div>
+    const g = bl[i], fch = estaFechado(d, bl, i); h += abreBloco(g);
+    h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}${fch ? " fechado" : ""}" id="ex-${n}-${k}">
+      <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? (P.tecs[ex.tecnica] ? `<button type="button" class="tec tec-bt" data-tec="${esc(ex.tecnica)}" aria-label="${esc(ex.tecnica)}: como fazer a técnica">${esc(ex.tecnica)}<span class="tec-i" aria-hidden="true">i</span></button>` : `<span class="tec">${esc(ex.tecnica)}</span>`) : ""}${posBloco(g)}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}<button type="button" class="ex-abre" data-abre="${i}" aria-expanded="${!fch}" aria-label="Abrir ou fechar: ${esc(ex.nome.trim())}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}
       ${ant ? `<p class="nota ultima">Em cinza: o que você fez na semana ${ant.semana}${lb ? " (em libras)" : ""}</p>` : ""}
       ${ultimaUn ? `<p class="ultima-un">${ultimaUn}</p>` : ""}
@@ -649,6 +679,16 @@ function render(){
   ligarPergunta(tela);
   tela.querySelectorAll("[data-desc]").forEach(b => b.onclick = () => iniciar(b.dataset.desc));
   tela.querySelectorAll("[data-cf]").forEach(b => b.onclick = () => abrirComoFazer(b.dataset.cf, b));
+  // tocar no topo do exercício (nome, séries) ou na setinha abre ou fecha; biset e triset juntos
+  tela.querySelectorAll(".ex-top").forEach(t => t.onclick = ev => {
+    const bt = ev.target.closest("button"); if (bt && !bt.classList.contains("ex-abre")) return;
+    const i = +t.querySelector(".ex-abre").dataset.abre, bl = blocos(d.exercicios), f = estaFechado(d, bl, i), ab = ABRIR[chaveDia()] || (ABRIR[chaveDia()] = {});
+    grupoDe(bl, i).forEach(j => ab[j] = f);
+    aplicarFechados();
+  });
+  if ($("verTudo")) $("verTudo").onclick = () => { const c = chaveDia(), lista = !LISTA[c]; LISTA[c] = lista; ATIVO = "";
+    ABRIR[c] = {}; if (!lista) d.exercicios.forEach((_, i) => ABRIR[c][i] = true);
+    aplicarFechados(); };
   tela.querySelectorAll("[data-tec]").forEach(b => b.onclick = () => abrirTecnica(b.dataset.tec, b));
   tela.querySelectorAll("[data-recado]").forEach(b => b.onclick = () => { const k = b.dataset.recado, box = $(`rc-${n}-${k}`); box.hidden = !box.hidden; if (!box.hidden) $(`m-${n}-${k}`).focus(); });
   $("enviar").onclick = mostrarRegistro;

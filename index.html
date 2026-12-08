@@ -168,6 +168,16 @@ h2{font-family:var(--f-titulo);font-weight:800;font-size:22px;margin:0;text-tran
 .confere{grid-column:2/-1;font-size:12px;color:var(--amarelo);margin-top:-2px}
 .pergunta-lb[hidden]{display:none}
 .unid{flex:0 0 auto;display:flex;background:var(--preto);border:1px solid var(--linha);border-radius:999px;padding:3px;margin-left:auto;align-self:flex-start}
+.ex-abre{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:1px solid var(--linha);background:transparent;color:var(--cinza);display:grid;place-items:center;align-self:flex-start;cursor:pointer;padding:0}
+.ex-abre svg{transition:transform .15s}
+.ex-abre:focus-visible{outline:2px solid var(--amarelo);outline-offset:2px}
+.ex.fechado{gap:0;padding-top:12px;padding-bottom:12px}
+.ex.fechado>:not(.ex-top),.ex.fechado .unid{display:none}
+.ex.fechado .ex-top{cursor:pointer}
+.ex.fechado .ex-abre svg{transform:rotate(-90deg)}
+.ex.fechado.ok .ex-nome>p::after{content:" · feito ✓";color:var(--verde);font-weight:600}
+.ver-tudo{align-self:flex-start}
+@media (prefers-reduced-motion: reduce){.ex-abre svg{transition:none}}
 .unid button{min-width:42px;min-height:34px;border:0;border-radius:999px;background:none;color:var(--cinza);font:700 14px var(--f-texto)}
 .unid button[aria-pressed="true"]{background:var(--amarelo);color:var(--preto)}
 .conv{grid-column:1/-1;text-align:right;font-family:var(--f-num);font-size:13px;color:var(--amarelo);margin-top:-2px}
