@@ -2274,17 +2274,17 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 // ---------- AVISOS no celular dos alunos (servidor versão 17; pedido do criador, 15/11/2026) ----------
 // Os automáticos começam desligados: o criador lê cada texto e liga (é o ok dele). Regras no servidor (Avisos.gs).
 const AV_INFO = [
-  ["treino", "Lembrete do treino", "Nos dias de treino, na hora que o aluno escolheu no app, só se ele ainda não anotou o treino do dia.", "Hoje é dia de Treino B 💪", "Maria, o seu treino já está no app. Bora?"],
+  ["treino", "Lembrete do treino", "Nos dias de treino, na hora que o aluno escolheu no app, só se ele ainda não anotou o treino do dia.", "Hoje é dia de Treino B 💪", "Maria, o seu treino de hoje já está no app."],
   ["ciclo", "Ciclo novo", "No primeiro dia do ciclo (a data de entrega).", "Seu treino novo começa hoje 🔥", "Hoje é Treino A. Bom ciclo, Maria!"],
-  ["sumiu", "Sumiu do treino", "4 dias ou mais sem treino anotado e 2 treinos perdidos. Repete só depois de 7 dias.", "Bora voltar pro treino?", "Faz 5 dias sem treino anotado. Treinou? Anota no app. Precisou parar? Me chama no WhatsApp."],
+  ["sumiu", "Sumiu do treino", "4 dias ou mais sem treino anotado e 2 treinos perdidos. Repete só depois de 7 dias.", "Vamos voltar ao treino?", "Faz 5 dias que não há treino anotado. Treinou? Anote no app. Precisou parar? Me chame no WhatsApp."],
   ["fotos", "Fotos de avaliação", "Nas semanas 4, 8, 12 e na última: quinta e sábado, se o formulário ainda não chegou.", "Semana das fotos de avaliação 📸", "Mande as 4 fotos e o feedback do mês até sábado. No domingo sai o seu relatório de evolução."],
   ["renovacao", "Renovação", "Só consultoria (aba Alunos do Financeiro): 7 dias antes do fim do plano e na véspera. Só a data, sem pressão.", "Seu plano vai até 23/11", "Seu plano trimestral vai até domingo, 23/11. Para seguir sem pausa, a renovação está no app."],
-  ["semana", "Resumo da semana", "Domingo, 18h, para quem treinou na semana (o aluno pode desligar no app).", "Sua semana: 3 de 4 treinos", "2 recordes nesta semana 🏆 Segunda tem Treino A. Bora!"],
-  ["dica", "Dica nova", "Quando você grava uma dica no Registrar. De noite (21h às 7h), sai às 7h.", "Dica nova no seu treino", "Supino reto: desce em 3 segundos e segura 1 embaixo."]];
+  ["semana", "Resumo da semana", "Domingo, 18h, para quem treinou na semana (o aluno pode desligar no app).", "Sua semana: 3 de 4 treinos", "2 recordes nesta semana 🏆 Na segunda, Treino A. Continue assim!"],
+  ["dica", "Dica nova", "Quando você grava uma dica no Registrar. De noite (21h às 7h), sai às 7h.", "Dica nova no seu treino", "Supino reto: desça em 3 segundos e segure 1 segundo embaixo."]];
 const AV_PRONTOS = [
-  ["Treino atualizado", "Seu treino foi atualizado", "Dei uma ajustada no seu treino. Confere no app antes do próximo."],
-  ["Análise das fotos", "Sua análise das fotos saiu 📈", "Mandei a análise da sua evolução no WhatsApp. Dá uma olhada!"],
-  ["Relatório de evolução", "Seu relatório de evolução saiu 📈", "Mandei o relatório das suas últimas semanas no WhatsApp. Dá uma olhada!"],
+  ["Treino atualizado", "Seu treino foi atualizado", "Ajustei o seu treino. Confira no app antes do próximo."],
+  ["Análise das fotos", "Sua análise das fotos saiu 📈", "Mandei a análise da sua evolução no WhatsApp. Dê uma olhada!"],
+  ["Relatório de evolução", "Seu relatório de evolução saiu 📈", "Mandei o relatório das suas últimas semanas no WhatsApp. Dê uma olhada!"],
   ["Recado livre", "", ""]];
 let AVS = null, avsLendo = false;
 function cartaoAvisosHoje(alunos){
