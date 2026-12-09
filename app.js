@@ -647,6 +647,8 @@ function render(){
   const dt = dataDoDia(semanaN, d.dia);
   let h = `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>`;
   if (dt) h += `<p class="nota" style="margin:-8px 0 0">${ddaaaa(dt)}</p>`;
+  // um aviso só no dia, em vez de "Em cinza: o que você fez na semana N" em cada exercício (pedido do criador, 09/12/2026)
+  if (d.exercicios.some(ex => anterior(ex.nome, semanaN))) h += `<p class="nota" style="margin:-6px 0 0">Os números em cinza são do seu último treino.</p>`;
   if (d.exercicios.length > 1) h += `<button class="btn ver-tudo" type="button" id="verTudo">${LISTA[chaveDia()] ? "Abrir todos" : "Ver o treino todo"}</button>`;
   const bl = blocos(d.exercicios), desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, semanaN), un = unidade(ex.nome, ant), lb = un === "lb"; let s = "";
@@ -666,11 +668,9 @@ function render(){
     const g = bl[i], fch = estaFechado(d, bl, i); h += abreBloco(g);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}${fch ? " fechado" : ""}" id="ex-${n}-${k}">
       <div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${ex.series} ${ex.series === 1 ? "série" : "séries"} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? (P.tecs[ex.tecnica] ? `<button type="button" class="tec tec-bt" data-tec="${esc(ex.tecnica)}" aria-label="${esc(ex.tecnica)}: como fazer a técnica">${esc(ex.tecnica)}<span class="tec-i" aria-hidden="true">i</span></button>` : `<span class="tec">${esc(ex.tecnica)}</span>`) : ""}${posBloco(g)}</div>${ex.series ? `<div class="unid" role="group" aria-label="Unidade do peso"><button type="button" data-un="${k}|kg" aria-pressed="${!lb}">kg</button><button type="button" data-un="${k}|lb" aria-pressed="${lb}">lb</button></div>` : ""}<button type="button" class="ex-abre" data-abre="${i}" aria-expanded="${!fch}" aria-label="Abrir ou fechar: ${esc(ex.nome.trim())}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}
-      ${ant ? `<p class="nota ultima">Em cinza: o que você fez na semana ${ant.semana}${lb ? " (em libras)" : ""}</p>` : ""}
+      ${prog || ex.obs || dica ? `<div class="notas-ex ${prog || ""}">${prog ? `<p class="progride ${prog}">${PROGRIDE[prog]}</p>` : ""}${ex.obs ? `<p class="obs">${esc(ex.obs)}</p>` : ""}${dica ? `<p class="dica"><b>Dica do treinador${dica.semana !== semanaN ? ` (semana ${dica.semana})` : ""}:</b> ${esc(dica.texto)}</p>` : ""}</div>` : ""}
+      ${ant && lb ? `<p class="nota ultima">Os números em cinza estão em libras.</p>` : ""}
       ${ultimaUn ? `<p class="ultima-un">${ultimaUn}</p>` : ""}
-      ${ex.obs ? `<div class="obs">${esc(ex.obs)}</div>` : ""}
-      ${dica ? `<div class="dica"><b>Dica do treinador${dica.semana !== semanaN ? ` (semana ${dica.semana})` : ""}:</b> ${esc(dica.texto)}</div>` : ""}
       <div class="recorde" id="rec-${n}-${k}" ${rec ? "" : "hidden"}>🏆 ${rec ? esc(rec.texto) : ""}</div>
       <div class="series">${s}</div>
       <div class="recado" id="rc-${n}-${k}" ${msg ? "" : "hidden"}><textarea id="m-${n}-${k}" maxlength="300" placeholder="Ex.: máquina ocupada, troquei pelo halter; senti o ombro na 3ª série">${esc(msg)}</textarea><small>O seu treinador vê este recado na sua planilha.</small></div>

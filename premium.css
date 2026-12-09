@@ -110,3 +110,16 @@ h2{font-weight:500;font-size:19px;letter-spacing:.06em}
 
 /* a tela de dentro nunca passa da largura do celular */
 .wrap .wrap{width:100%;min-width:0}
+
+/* observações do exercício num quadro só (pedido de 09/12/2026): a sugestão de carga em cima, com a cor dela
+   (verde = subir a carga, amarelo = 1 repetição a mais, cinza = manter), e embaixo a observação do treino e a dica */
+.notas-ex{background:rgba(255,255,255,.03);border:1px solid var(--linha);border-radius:14px;padding:10px 12px 10px 14px;display:flex;flex-direction:column;gap:7px;position:relative;overflow:hidden}
+.notas-ex::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--apagado)}
+.notas-ex.sobe::before{background:var(--verde)}.notas-ex.rep::before{background:var(--amarelo)}
+.notas-ex p{margin:0;font-size:13.5px;line-height:1.4}
+.notas-ex .progride,.notas-ex .obs,.notas-ex .dica{background:none;border:0;border-radius:0;padding:0}
+.notas-ex .progride{font-weight:600}
+.notas-ex .obs,.notas-ex .dica{color:var(--suave)}
+.notas-ex .progride+p,.notas-ex .obs+p{border-top:1px solid var(--linha);padding-top:7px}
+.notas-ex .dica b{color:var(--amarelo);font-weight:500}
+.notas-ex .progride::before{display:none}
