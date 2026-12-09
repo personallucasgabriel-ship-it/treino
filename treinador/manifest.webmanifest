@@ -3,7 +3,6 @@
   "short_name": "Alunos",
   "description": "App do treinador: situação e evolução de cada aluno e registro das cargas do presencial.",
   "lang": "pt-BR",
-  "start_url": "./#/hoje",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

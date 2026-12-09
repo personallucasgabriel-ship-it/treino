@@ -70,10 +70,17 @@ const kgVer = v => v === "" || v == null ? v : emLb(v) ? Math.round(v * 10) / 10
 // ---------- memória do celular ----------
 function ler(k){ try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch(e){ return null; } }
 function guardar(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e){ return false; } }
+// A chave fica no endereço (?k=), não só na memória: no iPhone o app da tela de início não enxerga a memória do Safari,
+// e o ícone abre o endereço que estava na tela quando foi instalado. Com ?k= no endereço, ele nunca mais pede a chave.
+function chaveNoEndereco(k, hash){ const q = new URLSearchParams(location.search); q.set("k", k); history.replaceState(null, "", location.pathname + "?" + q + hash); }
 const CHAVE = (() => {
   const m = /[#&]k=([A-Za-z0-9]+)/.exec(location.hash);
-  if (m){ guardar("t_chave", m[1]); history.replaceState(null, "", location.pathname + location.search + "#/hoje"); return m[1]; }
-  return ler("t_chave") || "";
+  if (m){ guardar("t_chave", m[1]); chaveNoEndereco(m[1], "#/hoje"); return m[1]; }
+  const q = (new URLSearchParams(location.search).get("k") || "").replace(/[^A-Za-z0-9]/g, "");
+  if (q){ guardar("t_chave", q); return q; }
+  const k = ler("t_chave") || "";
+  if (k) chaveNoEndereco(k, location.hash);
+  return k;
 })();
 
 async function chamar(corpo, ms){
@@ -182,7 +189,7 @@ function telaSemChave(){
   $("nav").hidden = true;
   $("tela").innerHTML = `<div class="card"><h2>Abra pelo seu link</h2><p class="sub">Este app é só seu. Abra pelo link com a sua chave, que o Claude te mandou no chat. Depois de abrir uma vez, ele lembra sozinho.</p>
   <label class="sub" for="ch">Ou cole a chave aqui:</label><input class="busca" id="ch" autocomplete="off"><button class="btn amarelo" type="button" id="okch">Entrar</button></div>`;
-  $("okch").onclick = () => { const v = $("ch").value.replace(/[^A-Za-z0-9]/g, ""); if (v.length >= 24){ guardar("t_chave", v); location.hash = "#/hoje"; location.reload(); } };
+  $("okch").onclick = () => { const v = $("ch").value.replace(/[^A-Za-z0-9]/g, ""); if (v.length >= 24){ guardar("t_chave", v); location.replace(location.pathname + "?k=" + v + "#/hoje"); } };
 }
 
 // ---------- WhatsApp: as mensagens são as de ferramentas/mensagens-whatsapp/mensagens-whatsapp.md e da skill secretaria ----------
