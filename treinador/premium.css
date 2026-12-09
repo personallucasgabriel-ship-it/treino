@@ -1,0 +1,69 @@
+/* Visual premium do app do treinador (pedido do criador de 09/12/2026). O ../premium.css (o mesmo do app do aluno)
+   vem antes e cuida do que os dois apps têm em comum; aqui fica só o que é do app do treinador. */
+:root{--carvao2:rgba(255,255,255,.04)}
+header.top img{height:32px;opacity:.95}
+.icone{background:rgba(255,255,255,.03);border-color:var(--linha);color:var(--suave)}
+h1{font-weight:300;font-size:28px;text-transform:none;letter-spacing:.01em}
+.eyebrow{color:var(--cinza);letter-spacing:.24em;font-weight:500;font-size:11px}
+.secao>header h2{font-size:12px;font-weight:500;letter-spacing:.24em;color:var(--cinza)}
+.cont{color:var(--apagado)}
+.sub{color:var(--cinza)}
+
+/* cartões e listas */
+.card,.aluno,.coluna{background:var(--cartao),var(--carvao);border:1px solid var(--linha);border-radius:20px;box-shadow:var(--sombra)}
+.aluno{border-radius:18px;padding:13px 16px}
+.aluno .meio h3{font-weight:500}
+.aluno .dir b{font-weight:400}
+.fato{background:rgba(255,255,255,.025);border-color:var(--linha);border-radius:14px}
+.fato b{font-weight:400}
+.fato.destaque{background:rgba(255,214,10,.06);border-color:rgba(255,214,10,.45);color:var(--branco)}
+.fato.destaque small,.fato.destaque span{color:var(--suave)}
+.fato.destaque b{color:var(--amarelo)}
+.cartao{background:rgba(0,0,0,.35);border-color:var(--linha);border-radius:14px}
+.cartao.aberto,.lead.aberto>.aluno,.coluna.alvo{border-color:rgba(255,214,10,.45)}
+.evento{border-left:1px solid var(--linha);position:relative;overflow:hidden}
+.evento::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:2px;background:var(--amarelo)}
+.evento.cor-11::before{background:var(--vermelho)}.evento.cor-6::before{background:var(--laranja)}
+.evento pre{color:var(--suave)}
+.ok-card{border-color:rgba(61,220,132,.35)}
+.bola{box-shadow:0 0 0 3px rgba(255,255,255,.03)}
+.chip{font-weight:500;letter-spacing:.12em;border-color:var(--linha)}
+.chip.p{border-color:rgba(255,214,10,.5)}
+
+/* abas do aluno e filtros: sem bloco amarelo */
+.abas{background:linear-gradient(180deg,var(--preto) 75%,rgba(9,9,9,0))}
+.abas a{background:transparent;border-color:transparent;border-radius:14px;font-family:var(--f-texto);font-weight:500;color:var(--cinza);position:relative}
+.abas a[aria-current="page"]{background:rgba(255,255,255,.06);border-color:var(--linha2);color:var(--branco)}
+.abas a[aria-current="page"]::after{content:"";position:absolute;left:50%;bottom:3px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--amarelo)}
+.filtros button{background:transparent;border-color:var(--linha);font-weight:500;color:var(--suave)}
+.card .filtros button:not([aria-pressed="true"]){background:transparent}
+.filtros button[aria-pressed="true"],.filtros.medida button[aria-pressed="true"]{background:var(--branco);color:var(--preto);border-color:var(--branco)}
+.chip-aluno{background:transparent;border-color:var(--linha);font-weight:500}
+.chip-aluno.hoje{border-color:rgba(255,214,10,.5)}
+.barra{background:rgba(255,255,255,.06);height:6px}
+.barra i{background:linear-gradient(90deg,#d9b400,var(--amarelo))}
+.recmsg{background:rgba(255,255,255,.03);border:1px solid var(--linha);border-left:2px solid var(--amarelo);border-radius:12px}
+
+/* campos */
+.busca,select,.form select,textarea.nota,.dicabox textarea{background:rgba(0,0,0,.35);border-color:var(--linha);border-radius:14px}
+textarea.nota:focus,.dicabox textarea:focus{border-color:rgba(255,214,10,.6)}
+
+/* barra de baixo: ícone fino em cima do nome */
+nav.baixo{background:rgba(12,12,12,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+nav.baixo a{display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:500;font-size:12px;letter-spacing:.04em;padding:6px 4px 8px;position:relative;color:var(--cinza)}
+nav.baixo a svg{opacity:.6}
+nav.baixo a[aria-current="page"]{background:transparent;color:var(--branco)}
+nav.baixo a[aria-current="page"] svg{opacity:1}
+nav.baixo a[aria-current="page"]::after{content:"";position:absolute;bottom:1px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--amarelo)}
+
+/* conversa das respostas do Instagram */
+.resp .bolha.ele{background:rgba(255,255,255,.05)}
+.resp .bolha.eu{background:rgba(255,214,10,.1);color:#FFF3C4;border:1px solid rgba(255,214,10,.25)}
+.pdf-pronto .card{background:#111}
+
+/* abas do aluno: rolam de lado quando não cabem (nunca alargam a tela) e o nome comprido quebra a linha */
+.abas{overflow-x:auto;scrollbar-width:none;max-width:100%}
+.abas::-webkit-scrollbar{display:none}
+.abas a{flex:0 0 auto;padding:9px 11px}
+h1{overflow-wrap:anywhere}
+.wrap .wrap{width:100%;min-width:0}   /* a tela de dentro nunca passa da largura do celular (antes alargava com nome ou número comprido) */

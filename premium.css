@@ -107,3 +107,6 @@ h2{font-weight:500;font-size:19px;letter-spacing:.06em}
 .conq-i.ok{border-color:rgba(255,214,10,.4)}
 .toast{font-weight:500;letter-spacing:.01em}
 .alerta{border:1px solid rgba(255,214,10,.45);border-radius:22px}
+
+/* a tela de dentro nunca passa da largura do celular */
+.wrap .wrap{width:100%;min-width:0}
