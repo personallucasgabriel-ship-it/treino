@@ -895,9 +895,9 @@ function anterior(nome, N){ const h = historico(nome, N); if (!h.length) return 
   return {semana: u.semana, series: porSerie}; }
 // ---------- dá para progredir? (pedido do criador, 03/12/2026; a mesma regra de progressao no app do aluno) ----------
 const PROGRIDE = {
-  sobe:   "Acho que dá para subir um pouco a carga hoje",
-  rep:    "Tenta fazer 1 repetição a mais que da última vez",
-  mantem: "Mantém a carga da última vez e capricha na execução",
+  sobe:   "Hoje você pode subir um pouco a carga.",
+  rep:    "Tente fazer uma repetição a mais do que da última vez.",
+  mantem: "Mantenha a mesma carga da última vez e capriche na execução.",
 };
 function faixaNums(f){ const m = /(\d+)\s*a\s*(\d+)/.exec(f || ""); return m ? [+m[1], +m[2]] : null; }
 function progressao(nome){
@@ -919,9 +919,9 @@ function progressao(nome){
 function confere(tipo, valor, ref, faixa){
   if (valor === "" || valor == null) return "";
   if (tipo === "kg"){
-    if (ref && ref.kg > 0 && (valor >= ref.kg * 2.5 || valor <= ref.kg / 2.5)) return `Confere? Na semana ${ref.semana} foi ${fmt(ref.kg)} kg.`;
-    if (!ref && valor > 300) return `Confere? ${fmt(valor)} kg.`;
-  } else { const topo = Number(((faixa||"").match(/(\d+)\s*$/)||[])[1]) || 25; if (valor > Math.max(40, topo * 2)) return `Confere? ${valor} repetições.`; }
+    if (ref && ref.kg > 0 && (valor >= ref.kg * 2.5 || valor <= ref.kg / 2.5)) return `Confira o peso: na semana ${ref.semana} você usou ${fmt(ref.kg)} kg.`;
+    if (!ref && valor > 300) return `Confira o peso: ${fmt(valor)} kg.`;
+  } else { const topo = Number(((faixa||"").match(/(\d+)\s*$/)||[])[1]) || 25; if (valor > Math.max(40, topo * 2)) return `Confira: ${valor} repetições.`; }
   return "";
 }
 function recorde(d, k, ex){
@@ -1039,12 +1039,12 @@ function renderRegistro(){
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N), prog = progressao(ex.nome);
     const g = bl[i], fch = estaFechado(d, bl, i); h += abreBloco(g);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}${fch ? " fechado" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}${posBloco(g)}</div><button type="button" class="ex-abre" data-abre="${i}" aria-expanded="${!fch}" aria-label="Abrir ou fechar: ${esc(ex.nome.trim())}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      ${ex.video ? `<div class="ex-midia"><a class="btn midia" href="${esc(ex.video)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor"/></svg>Vídeo</a></div>` : ""}
       ${prog || ex.obs ? `<div class="notas-ex ${prog || ""}">${prog ? `<p class="progride ${prog}">${PROGRIDE[prog]}</p>` : ""}${ex.obs ? `<p class="obs">${esc(ex.obs)}</p>` : ""}</div>` : ""}${msg ? `<div class="recmsg">Recado do aluno: “${esc(msg)}”</div>` : ""}
       <div class="recorde" id="rec-${k}" ${rec ? "" : "hidden"}>🏆 ${rec ? esc(rec) : ""}</div><div class="series">${s}</div>
-      <div class="acoes">${ant ? `<button class="btn" type="button" data-repetir="${k}">Mesma carga da semana ${ant.semana}</button>` : ""}
-        ${desc[i] ? `<button class="btn amarelo" type="button" data-desc="${esc(ex.nome)}">Descanso ${mmss(REST)}</button>` : `<span class="sub">${g && g.prox ? `Sem descanso: direto para o próximo, ${esc(g.prox.trim())}.` : "Sem descanso: direto para o próximo."}</span>`}
-        ${ex.video ? `<a class="btn" href="${esc(ex.video)}" target="_blank" rel="noopener">▶ Vídeo</a>` : ""}
-        <button class="btn${dica ? " tem" : ""}" type="button" data-dica="${k}">💬 Dica para o aluno</button></div>
+      ${desc[i] ? `<button class="btn descanso" type="button" data-desc="${esc(ex.nome)}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M9.5 3h5"/></svg>Descanso ${mmss(REST)}</button>` : `<span class="sub">${g && g.prox ? `Sem descanso: direto para o próximo, ${esc(g.prox.trim())}.` : "Sem descanso: direto para o próximo."}</span>`}
+      <div class="ex-pe">${ant ? `<button class="link" type="button" data-repetir="${k}">↺ Repetir a carga da semana ${ant.semana}</button>` : ""}
+        <button class="link${dica ? " tem" : ""}" type="button" data-dica="${k}">✎ Dica para o aluno</button></div>
       <div class="dicabox" id="dc-${k}" ${dica ? "" : "hidden"}><textarea id="dica-${k}" maxlength="300" placeholder="${esc(dAnt ? `Semana ${dAnt.semana}: ${dAnt.texto}` : "Ex.: semana que vem sobe 2 kg; desce em 3 segundos")}">${esc(dica)}</textarea><small>${esc(primeiro(RA.nome))} vê esta dica no app, na semana ${N}${dAnt && !dica ? `. Sem dica nova, continua valendo a da semana ${dAnt.semana}` : ""}.</small></div></article>` + fechaBloco(g); });
   if (d.cardio){ const c = P.cardio[N+"|"+d.dia] || {};
     h += `<div class="ex"><div class="ex-top"><span class="num">♥</span><div class="ex-nome"><h3>Aeróbico</h3><p>${esc(d.cardio)}</p></div></div><div class="cardio">${campo("cmin","min",c.minutos ?? "","0")}${campo("cbpm","bpm",c.bpm ?? "","0")}</div>${c.recado ? `<div class="recmsg">Recado do aluno: “${esc(c.recado)}”</div>` : ""}</div>`; }
@@ -1061,6 +1061,7 @@ function ligarRegistro(){
   corpo.querySelectorAll("input").forEach(inp => {
     inp.addEventListener("input", () => digitou(inp));
     inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); const todos = [...corpo.querySelectorAll("input")]; const p = todos[todos.indexOf(inp)+1]; p ? p.focus() : inp.blur(); } });
+    inp.addEventListener("blur", () => { const m = /^e(\d+)s(\d+)[rk]$/.exec(inp.id); if (m) descansoAuto(d, +m[1], +m[2]); });
     inp.addEventListener("blur", () => { if (precisaRender) setTimeout(() => { if (!document.activeElement || document.activeElement.tagName !== "INPUT"){ precisaRender = false; montarDados(DADOS[RA.chave]); montarSemana(semanaN, true); } }, 50); });
   });
   corpo.querySelectorAll("[data-repetir]").forEach(b => b.onclick = () => { const k = +b.dataset.repetir, ex = d.exercicios[k-1], ant = anterior(ex.nome, semanaN);
@@ -1107,6 +1108,17 @@ function escreveuDica(t){
   const b = document.querySelector(`[data-dica="${k}"]`); if (b) b.classList.toggle("tem", !!t.value.trim());
   enfileirar({tipo: "dica", aba: d.aba, semana: semanaN, dicas: d.exercicios.map((e,i) => txt(celula(d.aba, semanaN, i+1, COL_DICA)))});
 }
+// descanso que começa sozinho (pedido do criador, 09/12/2026): reps e carga da série anotadas e o campo deixado.
+// Só no treino desta semana (anotar um treino antigo não abre o cronômetro), uma vez por série e, no biset, só depois do último exercício.
+const DESC_AUTO = new Set();
+function descansoAuto(d, k, s){
+  if (!d || semanaDe(hojeZero()) !== semanaN) return;
+  const ex = d.exercicios[k-1]; if (!ex || !grupos(d.exercicios)[k-1]) return;
+  if (reps(d,k,s) === "" || kg(d,k,s) === "") return;
+  const ch = [semanaN, d.dia, k, s].join("|"); if (DESC_AUTO.has(ch)) return; DESC_AUTO.add(ch);
+  iniciar(ex.nome.trim());
+}
+
 function digitou(inp){
   const d = SEM.dias[atual], m = /^e(\d+)s(\d+)([rk])$/.exec(inp.id), c = /^c(min|bpm)$/.exec(inp.id), val = lerDigitado(inp.value);
   if (m){
@@ -1250,7 +1262,8 @@ function iniciar(rot){
   clearInterval(tick); tick = setInterval(passo, 250); passo(); manterTela(true);
 }
 function passo(){ const s = Math.max(0, Math.ceil((fim - Date.now())/1000)); $("tempo").textContent = mmss(s);
-  if (s === 0){ clearInterval(tick); tick = null; T.classList.add("fim"); $("trotulo").textContent = "Próxima série!"; bip(); setTimeout(() => { if (!tick) manterTela(false); }, 60000); } }
+  if (s === 0){ clearInterval(tick); tick = null; T.classList.add("fim"); $("trotulo").textContent = "Descanso concluído. Hora da próxima série!"; bip(); setTimeout(() => { if (!tick) manterTela(false); }, 60000); } }
+$("menos").onclick = () => { if (!T.classList.contains("fim")){ fim = Math.max(Date.now(), fim - 15000); passo(); } };
 $("mais").onclick = () => { fim = Math.max(fim, Date.now()) + 15000; T.classList.remove("fim"); clearInterval(tick); tick = setInterval(passo, 250); passo(); manterTela(true); };
 $("parar").onclick = () => { clearInterval(tick); tick = null; T.hidden = true; document.body.classList.remove("timer-on"); manterTela(false); };
 
