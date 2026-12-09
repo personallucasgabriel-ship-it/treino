@@ -1027,6 +1027,8 @@ function renderRegistro(){
   if (!d){ corpo.innerHTML = h + `<p class="vazio">Nenhum treino na periodização desta semana.</p>`; ligarRegistro(); return; }
   const dt = dataDoDia(N, d.dia), REST = descanso(SEM.faixa), bl = blocos(d.exercicios), desc = grupos(d.exercicios), lo = (SEM.faixa||"").split(" a ")[0] || "0", cp = comPse();
   h += `<div class="tit-dia"><h2>${NOMES[d.dia]}${d.treino ? " · Treino " + d.treino : ""}</h2><span class="contagem" id="cont"></span></div>${dt ? `<p class="sub" style="margin-top:-8px">${ddaaaa(dt)}${d.aba !== d.treino && d.treino ? ` · anotado na aba Registro ${d.aba}` : ""}</p>` : ""}`;
+  // um aviso só no dia, em vez de "Em cinza: o que fez na semana N" em cada exercício (igual ao app do aluno, 09/12/2026)
+  if (d.exercicios.some(ex => anterior(ex.nome, N))) h += `<p class="sub" style="margin-top:-6px">Os números em cinza são do último treino.</p>`;
   if (d.exercicios.length > 1) h += `<button class="btn ver-tudo" type="button" id="verTudo">${LISTA[chaveDia()] ? "Abrir todos" : "Ver o treino todo"}</button>`;
   if (!cp && d.exercicios.length) h += `<p class="sub">Para anotar a PSE (0 a 10) de cada série, cole antes o código novo do servidor (página Ligar o app do treinador).</p>`;
   d.exercicios.forEach((ex,i) => { const k = i+1, ant = anterior(ex.nome, N); let s = "";
@@ -1037,8 +1039,7 @@ function renderRegistro(){
     const rec = recorde(d,k,ex), msg = recadoEx(d,k), dica = txt(celula(d.aba, N, k, COL_DICA)), dAnt = dicaAnterior(ex.nome, N), prog = progressao(ex.nome);
     const g = bl[i], fch = estaFechado(d, bl, i); h += abreBloco(g);
     h += `<article class="ex${exOk(d,k,ex) ? " ok" : ""}${fch ? " fechado" : ""}" id="ex-${k}"><div class="ex-top"><span class="num">${k}</span><div class="ex-nome"><h3>${esc(ex.nome)}</h3><p>${plural(ex.series, "série")} · ${esc(SEM.faixa)} reps</p>${ex.tecnica ? `<span class="tec">${esc(ex.tecnica)}</span>` : ""}${posBloco(g)}</div><button type="button" class="ex-abre" data-abre="${i}" aria-expanded="${!fch}" aria-label="Abrir ou fechar: ${esc(ex.nome.trim())}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      ${prog ? `<div class="progride ${prog}">${PROGRIDE[prog]}</div>` : ""}${ant ? `<p class="sub ultima">Em cinza: o que fez na semana ${ant.semana}</p>` : ""}
-      ${ex.obs ? `<div class="obs">${esc(ex.obs)}</div>` : ""}${msg ? `<div class="recmsg">Recado do aluno: “${esc(msg)}”</div>` : ""}
+      ${prog || ex.obs ? `<div class="notas-ex ${prog || ""}">${prog ? `<p class="progride ${prog}">${PROGRIDE[prog]}</p>` : ""}${ex.obs ? `<p class="obs">${esc(ex.obs)}</p>` : ""}</div>` : ""}${msg ? `<div class="recmsg">Recado do aluno: “${esc(msg)}”</div>` : ""}
       <div class="recorde" id="rec-${k}" ${rec ? "" : "hidden"}>🏆 ${rec ? esc(rec) : ""}</div><div class="series">${s}</div>
       <div class="acoes">${ant ? `<button class="btn" type="button" data-repetir="${k}">Mesma carga da semana ${ant.semana}</button>` : ""}
         ${desc[i] ? `<button class="btn amarelo" type="button" data-desc="${esc(ex.nome)}">Descanso ${mmss(REST)}</button>` : `<span class="sub">${g && g.prox ? `Sem descanso: direto para o próximo, ${esc(g.prox.trim())}.` : "Sem descanso: direto para o próximo."}</span>`}
