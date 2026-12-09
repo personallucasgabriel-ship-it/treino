@@ -826,7 +826,7 @@ async function compartilharStory(d){
   finally { b.disabled = false; b.innerHTML = BOTAO_STORY; }
 }
 async function figurinhas(d){
-  try { await Promise.all(["900 150px Archivo", "800 60px Archivo", "600 34px Inter"].map(f => document.fonts.load(f))); } catch(e){}
+  try { await Promise.all(["200 150px Archivo", "300 60px Archivo", "300 34px Inter", "400 34px Inter", "500 34px Inter"].map(f => document.fonts.load(f))); } catch(e){}
   let logo = null; try { logo = await carregarImg("icons/logo-horizontal.svg"); } catch(e){}
   // cada exercício com recorde de força hoje: a série do recorde (o de repetições no total, sem carga, não vira figurinha; pedido do criador, 02/12/2026)
   const recs = [];
@@ -845,7 +845,7 @@ async function figurinhas(d){
 async function desenharFig(fn){
   const W = 1080, H = 1300, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
   g.textAlign = "center"; g.textBaseline = "alphabetic";
-  g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 28; g.shadowOffsetY = 4;   // sombra suave: lê em foto clara e escura
+  g.shadowColor = "rgba(0,0,0,.6)"; g.shadowBlur = 22; g.shadowOffsetY = 3;   // sombra suave: lê em foto clara e escura
   fn(g);
   const px = g.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (px[(y*W + x)*4 + 3] > 6){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -860,54 +860,64 @@ function espacado(g, txt, cx, y, esp){ // texto com letras afastadas, centraliza
   let x = cx - tot / 2; const al = g.textAlign; g.textAlign = "left";
   ls.forEach((l,i) => { g.fillText(l, x, y); x += ws[i] + esp; }); g.textAlign = al;
 }
-function marcaFig(g, logo, y, largura){ // "CONSULTORIA" em amarelo e a logo embaixo; devolve onde terminou
-  g.fillStyle = "#FFD60A"; g.font = `600 ${Math.round(largura * .042)}px Inter, Arial`; espacado(g, "CONSULTORIA", 540, y, largura * .022);
-  if (!logo) { g.fillStyle = "#FAFAFA"; g.font = `800 ${Math.round(largura * .09)}px Archivo, Arial`; g.fillText("LUCAS GABRIEL", 540, y + largura * .14); return y + largura * .16; }
-  const lh = largura * (logo.height || 1200) / (logo.width || 5790); g.drawImage(logo, 540 - largura / 2 - largura * .02, y + largura * .03, largura, lh);
-  return y + largura * .03 + lh;
+// Visual premium (09/12/2026): letras finas e espaçadas, números grandes e leves, branco como cor principal e o amarelo só num fio fino.
+const FIG_BR = "#FAFAFA", FIG_SUAVE = "rgba(250,250,250,.78)", FIG_AM = "#FFD60A";
+function tituloFig(g, txt, y){ // rótulo pequeno e espaçado, com um fio amarelo embaixo
+  g.fillStyle = FIG_SUAVE; g.font = "500 30px Inter, Arial"; espacado(g, txt, 540, y, 13);
+  g.fillStyle = FIG_AM; g.fillRect(510, y + 26, 60, 3);
+}
+function marcaFig(g, logo, y, largura){ // "CONSULTORIA" fino e espaçado e a logo embaixo; devolve onde terminou
+  g.fillStyle = FIG_SUAVE; g.font = `400 ${Math.round(largura * .036)}px Inter, Arial`; espacado(g, "CONSULTORIA", 540, y, largura * .03);
+  if (!logo) { g.fillStyle = FIG_BR; g.font = `300 ${Math.round(largura * .08)}px Archivo, Arial`; espacado(g, "LUCAS GABRIEL", 540, y + largura * .13, largura * .02); return y + largura * .15; }
+  const lh = largura * (logo.height || 1200) / (logo.width || 5790); g.drawImage(logo, 540 - largura / 2 - largura * .02, y + largura * .035, largura, lh);
+  return y + largura * .035 + lh;
 }
 function figMarca(g, logo){ marcaFig(g, logo, 120, 900); }
 function treinouNoDia(x){ // anotou alguma série ou o aeróbico naquele dia da semana
   if (x.exercicios.some((ex,i) => { for (let s = 1; s <= ex.series; s++) if (reps(x,i+1,s) !== "") return true; return false; })) return true;
   const c = P.cardio[semanaN+"|"+x.dia]; return !!(c && c.minutos !== "" && c.minutos != null); }
 function figLista(g, logo, titulo, nomes){
-  g.fillStyle = "#FFD60A"; g.font = "600 40px Inter, Arial"; espacado(g, titulo, 540, 70, 16);
-  const mostra = nomes.slice(0, 8), fs = 46; g.font = `600 ${fs}px Inter, Arial`;
+  tituloFig(g, titulo, 70);
+  const mostra = nomes.slice(0, 8), fs = 44; g.font = `300 ${fs}px Inter, Arial`;
   const curto = n => { let t = n; while (g.measureText(t).width > 820 && t.length > 4) t = t.slice(0, -2).trimEnd() + "…"; return t; };
-  const linhas = mostra.map(curto), larg = Math.max(...linhas.map(t => g.measureText(t).width)) + 56, x = 540 - larg / 2;
-  let y = 170; g.textAlign = "left";
-  linhas.forEach(t => { g.fillStyle = "#FFD60A"; g.beginPath(); g.arc(x + 12, y - fs * .34, 9, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#FAFAFA"; g.fillText(t, x + 56, y); y += 76; });
-  if (nomes.length > 8){ g.fillStyle = "rgba(250,250,250,.7)"; g.font = "600 36px Inter, Arial"; g.fillText(`+ ${nomes.length - 8} exercícios`, x + 56, y); y += 70; }
+  const linhas = mostra.map(curto), larg = Math.max(...linhas.map(t => g.measureText(t).width)), x = 540 - larg / 2;
+  let y = 190; g.textAlign = "left";
+  linhas.forEach((t, i) => { g.fillStyle = FIG_BR; g.font = `300 ${fs}px Inter, Arial`; g.fillText(t, x, y);
+    if (i < linhas.length - 1){ g.fillStyle = "rgba(250,250,250,.22)"; g.fillRect(x, y + 24, larg, 1.5); } y += 78; });
+  if (nomes.length > 8){ g.fillStyle = FIG_SUAVE; g.font = "300 34px Inter, Arial"; g.fillText(`+ ${nomes.length - 8} exercícios`, x, y); y += 70; }
   g.textAlign = "center";
-  g.fillStyle = "rgba(250,250,250,.6)"; g.fillRect(440, y + 4, 200, 3);
-  marcaFig(g, logo, y + 100, 640);
+  marcaFig(g, logo, y + 60, 600);
 }
 function figFrequencia(g, logo, dias){
   const n = dias.filter(x => x.ok).length, tot = dias.length;
-  g.fillStyle = "#FFD60A"; g.font = "600 40px Inter, Arial"; espacado(g, "FREQUÊNCIA DA SEMANA", 540, 70, 14);
-  g.font = "900 210px Archivo, Arial"; const a = String(n), b = `/${tot}`, wa = g.measureText(a).width;
-  g.font = "800 100px Archivo, Arial"; const wb = g.measureText(b).width, x0 = 540 - (wa + wb + 10) / 2;
-  g.textAlign = "left"; g.fillStyle = "#FAFAFA"; g.font = "900 210px Archivo, Arial"; g.fillText(a, x0, 270);
-  g.fillStyle = "rgba(250,250,250,.75)"; g.font = "800 100px Archivo, Arial"; g.fillText(b, x0 + wa + 10, 270); g.textAlign = "center";
-  // uma bolinha por dia de treino: amarela = treinou
-  const r = 46, esp = 26, larg = tot * 2 * r + (tot - 1) * esp; let cx = 540 - larg / 2 + r;
+  tituloFig(g, "FREQUÊNCIA DA SEMANA", 70);
+  g.font = "200 230px Archivo, Arial"; const a = String(n), b = ` / ${tot}`, wa = g.measureText(a).width;
+  g.font = "200 110px Archivo, Arial"; const wb = g.measureText(b).width, x0 = 540 - (wa + wb) / 2;
+  g.textAlign = "left"; g.fillStyle = FIG_BR; g.font = "200 230px Archivo, Arial"; g.fillText(a, x0, 330);
+  g.fillStyle = FIG_SUAVE; g.font = "200 110px Archivo, Arial"; g.fillText(b, x0 + wa, 330); g.textAlign = "center";
+  // um dia por coluna: a letra e, embaixo, um ponto amarelo (treinou) ou um anel fino (não treinou)
+  const esp = 104, larg = (tot - 1) * esp; let cx = 540 - larg / 2;
   const ini = {DOM:"D",SEG:"S",TER:"T",QUA:"Q",QUI:"Q",SEX:"S",SAB:"S"};
-  dias.forEach(x => { g.beginPath(); g.arc(cx, 380, r, 0, Math.PI * 2);
-    if (x.ok){ g.fillStyle = "#FFD60A"; g.fill(); } else { g.lineWidth = 5; g.strokeStyle = "rgba(250,250,250,.8)"; g.stroke(); }
-    g.fillStyle = x.ok ? "#0B0B0B" : "#FAFAFA"; g.font = "800 40px Archivo, Arial"; g.textBaseline = "middle"; g.fillText(ini[x.dia] || "", cx, 382); g.textBaseline = "alphabetic";
-    cx += 2 * r + esp; });
-  marcaFig(g, logo, 540, 640);
+  dias.forEach(x => { g.fillStyle = x.ok ? FIG_BR : "rgba(250,250,250,.5)"; g.font = "400 38px Inter, Arial"; g.fillText(ini[x.dia] || "", cx, 420);
+    g.beginPath(); g.arc(cx, 462, 11, 0, Math.PI * 2);
+    if (x.ok){ g.fillStyle = FIG_AM; g.fill(); } else { g.lineWidth = 2.5; g.strokeStyle = "rgba(250,250,250,.6)"; g.stroke(); }
+    cx += esp; });
+  marcaFig(g, logo, 580, 600);
 }
 function figRecorde(g, logo, r, qtd){
-  g.fillStyle = "#FFD60A"; g.font = "600 40px Inter, Arial"; espacado(g, qtd > 1 ? `${qtd} RECORDES HOJE` : "NOVO RECORDE", 540, 90, 16);
-  g.fillStyle = "#FAFAFA"; let fs = 64, nome = r.nome.toUpperCase(); g.font = `800 ${fs}px Archivo, Arial`;
-  while (g.measureText(nome).width > 960 && fs > 44){ fs -= 2; g.font = `800 ${fs}px Archivo, Arial`; }
-  while (g.measureText(nome).width > 960 && nome.length > 4) nome = nome.slice(0, -2).trimEnd() + "…";
-  g.fillText(nome, 540, 190);
-  g.fillStyle = "#FFD60A"; g.font = "900 140px Archivo, Arial"; g.fillText(`${emLb(r.kg) ? f1(r.kg) : fmt(r.kg)} KG × ${r.reps}`, 540, 350);   // em kg mesmo se marcou em libras
-  g.fillStyle = "rgba(250,250,250,.6)"; g.fillRect(440, 410, 200, 3);
-  marcaFig(g, logo, 500, 640);
+  tituloFig(g, qtd > 1 ? `${qtd} RECORDES HOJE` : "NOVO RECORDE", 80);
+  g.fillStyle = FIG_BR; let fs = 54, nome = r.nome.toUpperCase(); g.font = `300 ${fs}px Inter, Arial`;
+  const esp = () => fs * .12, largura = t => { let w = 0; for (const l of t) w += g.measureText(l).width; return w + esp() * (t.length - 1); };
+  while (largura(nome) > 960 && fs > 36){ fs -= 2; g.font = `300 ${fs}px Inter, Arial`; }
+  while (largura(nome) > 960 && nome.length > 4) nome = nome.slice(0, -2).trimEnd() + "…";
+  espacado(g, nome, 540, 200, esp());
+  const kgTxt = emLb(r.kg) ? f1(r.kg) : fmt(r.kg), rp = `× ${r.reps}`;   // em kg mesmo se marcou em libras
+  g.font = "200 170px Archivo, Arial"; const wk = g.measureText(kgTxt).width; g.font = "300 64px Inter, Arial"; const wu = g.measureText(" kg ").width;
+  g.font = "200 120px Archivo, Arial"; const wr = g.measureText(rp).width, x0 = 540 - (wk + wu + wr) / 2;
+  g.textAlign = "left"; g.fillStyle = FIG_BR; g.font = "200 170px Archivo, Arial"; g.fillText(kgTxt, x0, 380);
+  g.fillStyle = FIG_SUAVE; g.font = "300 64px Inter, Arial"; g.fillText(" kg ", x0 + wk, 380);
+  g.fillStyle = FIG_SUAVE; g.font = "200 120px Archivo, Arial"; g.fillText(rp, x0 + wk + wu, 380); g.textAlign = "center";
+  marcaFig(g, logo, 490, 600);
 }
 function mostrarFigurinhas(ops, d){
   let sel = 0;
