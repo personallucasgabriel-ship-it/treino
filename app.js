@@ -1274,7 +1274,12 @@ function cronAlong(i){
 }
 
 // ---------- abas embaixo (pedido do criador, 15/11/2026): Treino, Evolução e Alimentação (só com a sugestão alimentar liberada) ----------
-const ABAS = [["treino", "🏋️", "Treino"], ["alongar", "🧘", "Alongar"], ["evolucao", "📈", "Evolução"], ["alimentacao", "🍽️", "Alimentação"]];
+// ícones de traço fino (visual premium, 09/12/2026; antes eram emojis)
+const ICO = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ABAS = [["treino", ICO('<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>'), "Treino"],
+  ["alongar", ICO('<circle cx="12" cy="4.5" r="1.8"/><path d="M12 7v7l-4 6M12 14l4 6M5 10.5l7-1.5 7 1.5"/>'), "Alongar"],
+  ["evolucao", ICO('<path d="M4 19h16M5 15l4.5-4.5 3.5 3.5L19 7.5"/><path d="M15 7.5h4v4"/>'), "Evolução"],
+  ["alimentacao", ICO('<path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 21V3c-2.2 1.2-3.5 3.6-3.5 7v3H17"/>'), "Alimentação"]];
 const abaAtual = () => { const h = location.hash.replace("#", ""); return h === "evolucao" || (h === "alimentacao" && P && P.dieta) || (h === "alongar" && P && P.along) ? h : "treino"; };
 function pintarNav(){
   const nav = $("abas"); if (!P){ nav.hidden = true; return; }

@@ -1,0 +1,109 @@
+/* Visual premium do app do aluno (pedido do criador de 09/12/2026: "app premium, para gente rica").
+   Carrega depois do <style> do index.html e só troca o visual: preto fosco com luz suave de cima (como o ícone),
+   cartões com fio fino, letras mais leves e espaçadas, branco como cor principal e o amarelo só nos detalhes. */
+:root{
+  --preto:#090909; --carvao:#121212; --linha:rgba(255,255,255,.08); --linha2:rgba(255,255,255,.14);
+  --cinza:#8E8C86; --apagado:#4A4944; --branco:#F4F3EF; --suave:#C9C7C0;
+  --cartao:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+  --sombra:0 1px 0 rgba(255,255,255,.04) inset,0 18px 40px -24px rgba(0,0,0,.9);
+}
+html,body{background:var(--preto)}
+body{background:radial-gradient(120% 60% at 50% -10%,#1d1d1b 0%,rgba(9,9,9,0) 60%) fixed,var(--preto);letter-spacing:.005em}
+body::before{background:transparent}
+
+/* cabeçalho */
+.marca img{height:34px;opacity:.95}
+h1{font-weight:300;font-size:30px;letter-spacing:.01em;text-transform:none;line-height:1.1;margin-top:6px}
+.eyebrow{color:var(--cinza);letter-spacing:.24em;font-weight:500;font-size:11px}
+.pill{border-color:var(--linha);background:rgba(255,255,255,.025);color:var(--suave);font-size:12.5px;padding:5px 12px}
+.pill b{color:var(--branco)}
+.semnav button{border-color:var(--linha2);color:var(--branco)}
+.status{color:var(--cinza);letter-spacing:.02em}
+.sino{background:rgba(255,255,255,.03);border-color:var(--linha)}
+.sino b{font-weight:700}
+
+/* títulos */
+h2{font-weight:500;font-size:19px;letter-spacing:.06em}
+.plano h3,.aviso-card h3{font-weight:600;font-size:13px;letter-spacing:.16em}
+.cf-tit{letter-spacing:.2em;font-weight:500}
+
+/* dias da semana: sem bloco amarelo, só o fio e o ponto */
+.dias{background:linear-gradient(180deg,var(--preto) 75%,rgba(9,9,9,0));gap:4px}
+.dia{background:transparent;border:1px solid transparent;border-radius:14px;padding:8px 2px 9px;position:relative}
+.dia small{font-size:10px;letter-spacing:.18em}
+.dia strong{font-weight:500;font-size:18px;color:var(--suave)}
+.dia[aria-selected="true"]{background:rgba(255,255,255,.06);border-color:var(--linha2);color:var(--branco)}
+.dia[aria-selected="true"] small{color:var(--cinza)}
+.dia[aria-selected="true"] strong{color:var(--branco)}
+.dia[aria-selected="true"]::after{content:"";position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--amarelo)}
+.dia.hoje small{color:var(--amarelo)}
+.dia[aria-selected="true"].feito strong::after{color:var(--verde)}
+
+/* cartões */
+.ex,.resumo,.agenda,.msg,.aviso-card{background:var(--cartao),var(--carvao);border:1px solid var(--linha);border-radius:20px;box-shadow:var(--sombra)}
+.ex{padding:16px;gap:12px}
+.aviso-card{border-left:1px solid var(--linha);position:relative;overflow:hidden;padding:14px 16px}
+.aviso-card::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;border-radius:2px;background:var(--amarelo)}
+.aviso-card.ok::before{background:var(--verde)}
+.aviso-card.destaque{border:1px solid rgba(255,214,10,.35)}
+.aviso-card p{color:var(--suave)}
+.ex.ok{border-color:rgba(61,220,132,.35)}
+
+/* exercício */
+.num{background:transparent;border:1px solid var(--linha2);color:var(--branco);font-weight:500;font-size:13px;font-family:var(--f-num)}
+.ex.ok .num{background:transparent;border-color:var(--verde);color:var(--verde)}
+.ex-nome h3{font-weight:500;font-size:16.5px;letter-spacing:.005em}
+.ex-nome p{color:var(--cinza);font-size:12.5px;letter-spacing:.02em}
+.unid{background:transparent;border-color:var(--linha)}
+.unid button{font-weight:500;min-height:30px}
+.unid button[aria-pressed="true"]{background:var(--branco);color:var(--preto)}
+.ex-abre{border-color:var(--linha)}
+.obs,.progride,.ultima-un,.dica{background:rgba(255,255,255,.03);border:1px solid var(--linha);border-radius:12px}
+.obs{color:var(--suave)}
+.progride{font-weight:500}
+.dica{border-left:2px solid var(--amarelo)}
+.recorde{background:transparent;color:var(--amarelo);border:1px solid rgba(255,214,10,.4);font-weight:500}
+
+/* séries */
+.serie>span{color:var(--cinza);font-size:12px}
+.campo{background:rgba(0,0,0,.35);border:1px solid var(--linha);border-radius:12px}
+.campo:focus-within{border-color:rgba(255,214,10,.6);box-shadow:0 0 0 3px rgba(255,214,10,.08)}
+.campo input{font-weight:400}
+.campo label,.pse-campo .rot{color:var(--apagado);letter-spacing:.04em}
+
+/* botões: branco como principal, amarelo só em contorno */
+.btn{border-color:var(--linha2);font-weight:500;letter-spacing:.01em;padding:8px 14px;color:var(--suave)}
+.btn.amarelo{background:transparent;color:var(--amarelo);border-color:rgba(255,214,10,.55)}
+.btn.tem{border-color:rgba(255,214,10,.55)}
+.grande{background:var(--branco);color:var(--preto);font-weight:600;font-size:14px;letter-spacing:.18em;border-radius:16px}
+.grande.sec{background:transparent;color:var(--branco);border-color:var(--linha2)}
+
+/* barra de baixo: vidro escuro, a aba aberta em branco com o ponto amarelo */
+.baixo{background:rgba(12,12,12,.72);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);border-top:1px solid var(--linha)}
+.baixo a{font-weight:500;letter-spacing:.04em;position:relative}
+.baixo a span{filter:grayscale(1);opacity:.55}
+.baixo a[aria-current="page"]{background:transparent;color:var(--branco)}
+.baixo a[aria-current="page"] span{filter:none;opacity:1}
+.baixo a[aria-current="page"]::after{content:"";position:absolute;bottom:1px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--amarelo)}
+
+/* cronômetro do descanso: vidro escuro e o tempo em amarelo */
+.timer{background:rgba(14,14,14,.86);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:var(--branco);border-top:1px solid rgba(255,214,10,.35)}
+.timer .t{color:var(--amarelo);font-weight:300}
+.timer button{border:1px solid var(--linha2);color:var(--branco);font-weight:500}
+.timer.fim{background:rgba(14,14,14,.86);border-top-color:var(--verde)}
+.timer.fim .t{color:var(--verde)}
+
+/* folhas que sobem (PSE, avisos, como fazer) */
+.pse-folha{background:#111;border-color:var(--linha);border-radius:24px 24px 0 0}
+.pse-x{border-color:var(--linha)}
+
+/* evolução, dieta, plano */
+.evo-card,.refeicao,.plano-sem button,.plano-div div,.conq-i,.av-item{background:rgba(255,255,255,.025);border-color:var(--linha);border-radius:14px}
+.evo-card b{color:var(--branco);font-weight:400}
+.plano-sem b{color:var(--branco)}
+.plano-sem .atual{background:rgba(255,255,255,.08);border-color:var(--linha2)}.plano-sem .atual b,.plano-sem .atual small{color:var(--branco)}
+.plano-sem .hoje{border-color:rgba(255,214,10,.55)}
+.refeicao li b{color:var(--branco);font-weight:500}
+.conq-i.ok{border-color:rgba(255,214,10,.4)}
+.toast{font-weight:500;letter-spacing:.01em}
+.alerta{border:1px solid rgba(255,214,10,.45);border-radius:22px}

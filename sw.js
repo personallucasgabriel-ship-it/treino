@@ -1,19 +1,19 @@
 // Guarda a tela do app no celular para abrir sem internet. Os dados do treino ficam no app.js (localStorage).
 // Não mexe no app do treinador (pasta treinador/), que tem o seu próprio sw.js.
 // Mudou algum arquivo do site? Troque a VERSAO para os celulares pegarem a tela nova.
-const VERSAO = "treino-202612090240";
-const ARQUIVOS = ["./", "index.html", "app.js", "manifest.webmanifest",
+const VERSAO = "treino-202612090249";
+const ARQUIVOS = ["./", "index.html", "app.js", "premium.css", "manifest.webmanifest",
   "icons/logo-horizontal.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
   "fonts/archivo.woff2", "fonts/inter.woff2", "fonts/jetbrainsmono.woff2", "guia-fotos.pdf"];
-const PRIMEIRO_REDE = /\/(index\.html|app\.js|manifest\.webmanifest)?$/;
+const PRIMEIRO_REDE = /\/(index\.html|app\.js|premium\.css|manifest\.webmanifest)?$/;
 
-self.addEventListener("install", e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting())); });
+self.addEventListener("install", e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, {cache: "reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("treino-") && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 
 function daRede(req, ms){
   return new Promise((ok, falha) => {
     const t = setTimeout(() => falha(new Error("lento")), ms);
-    fetch(req).then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); falha(e); });
+    fetch(req, {cache: "no-cache"}).then(r => { clearTimeout(t); ok(r); }, e => { clearTimeout(t); falha(e); });
   });
 }
 self.addEventListener("fetch", e => {
