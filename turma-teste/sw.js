@@ -1,7 +1,7 @@
 // Guarda a tela da turma (teste) no celular para abrir sem internet. Só cuida desta pasta (turma-teste/).
 // Os caches daqui começam com "turma-teste-": nunca apaga os do app do aluno ("treino-…", "cfg-avisos").
 // O app/publicar-site.sh troca a VERSAO a cada publicação, para os celulares pegarem a tela nova.
-const VERSAO = "turma-teste-202612110156";
+const VERSAO = "turma-teste-202612110201";
 const ARQUIVOS = ["./", "index.html", "turma.js", "atleta.js", "manifest.webmanifest",
   "../fonts/archivo.woff2", "../fonts/inter.woff2", "../fonts/jetbrainsmono.woff2",
   "../icons/icon-192.png", "../icons/favicon-32.png", "../icons/apple-touch-icon.png"];

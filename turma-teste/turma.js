@@ -3,7 +3,7 @@
 // Esta página fica no mesmo site do app (…/treino/): por isso a memória do celular usa só chaves que começam com
 // "turmaTeste:" e o banco "turma-teste", e nunca mexe no que é do app.
 "use strict";
-const API = window.__API_URL || "COLE_AQUI_O_ENDERECO_DO_SERVIDOR";
+const API = window.__API_URL || "https://script.google.com/macros/s/AKfycbzzt9oajboq9axZBoxLHU8jQ7TAcj37dgbndk1bxeda9P7nda2T4Bs5TsLeCybJSa-1/exec";
 const K = "turmaTeste:";
 const FUSO = "America/Sao_Paulo";
 
