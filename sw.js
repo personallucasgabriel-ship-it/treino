@@ -1,7 +1,7 @@
 // Guarda a tela do app no celular para abrir sem internet. Os dados do treino ficam no app.js (localStorage).
-// Não mexe no app do treinador (pasta treinador/), que tem o seu próprio sw.js.
+// Não mexe no app do treinador (pasta treinador/) nem na turma de teste (pasta turma-teste/), que têm o seu próprio sw.js.
 // Mudou algum arquivo do site? Troque a VERSAO para os celulares pegarem a tela nova.
-const VERSAO = "treino-202612090329";
+const VERSAO = "treino-202612110156";
 const ARQUIVOS = ["./", "index.html", "app.js", "premium.css", "manifest.webmanifest",
   "icons/logo-horizontal.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png",
   "fonts/archivo.woff2", "fonts/inter.woff2", "fonts/jetbrainsmono.woff2", "guia-fotos.pdf"];
@@ -20,6 +20,7 @@ self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;   // o servidor do Google passa direto
   if (url.pathname.includes("/treinador/")) return;                       // o app do treinador tem o seu próprio sw.js
+  if (url.pathname.includes("/turma-teste/")) return;                     // a turma (teste) também
   const chave = req.mode === "navigate" ? "index.html" : req;
   if (req.mode === "navigate" || PRIMEIRO_REDE.test(url.pathname)) {
     // tela: tenta a rede (versão nova) por 3 segundos; sem sinal, usa a guardada
@@ -62,7 +63,7 @@ self.addEventListener("notificationclick", e => {
   e.notification.close();
   const abrir = (e.notification.data && e.notification.data.abrir) || "avisos";
   e.waitUntil(clients.matchAll({type: "window", includeUncontrolled: true}).then(cs => {
-    const c = cs.find(x => x.url.startsWith(self.registration.scope) && !x.url.includes("/treinador/"));
+    const c = cs.find(x => x.url.startsWith(self.registration.scope) && !x.url.includes("/treinador/") && !x.url.includes("/turma-teste/"));
     if (c){ c.postMessage({abrir}); return c.focus(); }
     return clients.openWindow(new URL("./#" + abrir, self.registration.scope).href);
   }));
