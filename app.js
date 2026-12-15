@@ -157,6 +157,13 @@ function dataDoDia(N, d){ if (!P.ini) return null; const x = new Date(P.ini); x.
 // ---------- estado ----------
 let P = null, SEM = null, atual = 0, semanaN = 1, assinatura = "", precisaRender = false;
 let FILA = ler(K_FILA) || {};   // chave → operação ainda não confirmada pela planilha
+// Gravado há pouco (erro de 14/12/2026, Bruno, Elevação lateral): o aluno volta ao app no descanso, o app relê a planilha e,
+// se ele anota durante essa leitura, o servidor pode devolver a leitura de antes da gravação (guardada no cache). A série
+// sumia da tela e, quando ele anotava de novo, o envio apagava na planilha o que tinha sumido. Agora o que a planilha
+// confirmou nos últimos 10 minutos vale por cima da leitura, como a fila.
+const K_REC = "recentes:" + CODIGO, RECENTE_MS = 10*60*1000;
+let RECENTES = ler(K_REC) || {};
+function limparRecentes(){ const ag = Date.now(); Object.keys(RECENTES).forEach(c => { if (!(ag - RECENTES[c].em < RECENTE_MS)) delete RECENTES[c]; }); }
 
 const linhaReg = (N,k) => 1 + 13*(N-1) + (k-1);   // posição na leitura A5:O157 (k = 1 é o 1º exercício)
 const nomeDaLinha = row => txt((row||[])[0]).split("\n")[0].trim();
@@ -183,7 +190,9 @@ function montarDados(raw){
   P.abas = abasDaSemana();
   P.reg = {}; Object.keys(raw.reg||{}).forEach(L => { P.reg[L] = (raw.reg[L]||[]).map(r => r.slice()); });
   P.cardio = {}; (raw.cardio||[]).forEach(r => { const s = Number(r[0]), d = txt(r[1]); if (s && d) P.cardio[s+"|"+d] = {minutos: lerPlanilha(r[4]), bpm: lerPlanilha(r[5]), recado: txt(r[6])}; });
-  // o que ainda está só no celular vale por cima do que veio da planilha
+  // o que a planilha confirmou há pouco e o que ainda está só no celular valem por cima do que veio da planilha
+  limparRecentes(); guardar(K_REC, RECENTES);
+  Object.values(RECENTES).forEach(aplicarOp);
   Object.values(FILA).forEach(aplicarOp);
 }
 function aplicarOp(op){
@@ -449,7 +458,9 @@ async function enviar(){
   enviando = true; mostrarStatus("salvando");
   try {
     await chamar({acao: "lote", codigo: CODIGO, ops: ops.map(({v, chave, ...o}) => o)});
-    ops.forEach(o => { if (FILA[o.chave] && FILA[o.chave].v === o.v) delete FILA[o.chave]; });
+    ops.forEach(o => { if (FILA[o.chave] && FILA[o.chave].v === o.v) delete FILA[o.chave];
+      if (!RECENTES[o.chave] || !(RECENTES[o.chave].v > o.v)) RECENTES[o.chave] = {...o, em: Date.now()}; });
+    limparRecentes(); guardar(K_REC, RECENTES);
     guardar(K_FILA, FILA); tentativas = 0; gravacoes++; ultimaGravacao = new Date();
     mostrarStatus();
     if (Object.keys(FILA).length) timerEnvio = setTimeout(enviar, 300);

@@ -165,6 +165,11 @@ function recordes4(a){ const r = a.resumo || {}, c = ciclo(a); const w = c.seman
 let INICIO = ler("t_inicio");          // {alunos, agenda, lido_em}
 let ultimaLeitura = INICIO ? new Date(INICIO.lido_em) : null;
 let FILA = ler("t_fila") || {};        // gravações ainda não confirmadas pela planilha
+// gravações confirmadas nos últimos 10 minutos: valem por cima da leitura da planilha, que pode chegar sem elas
+// (o servidor guarda a leitura; erro de 14/12/2026 no app do aluno, igual lá)
+const RECENTE_MS = 10*60*1000;
+let RECENTES = ler("t_recentes") || {};
+function limparRecentes(){ const ag = Date.now(); Object.keys(RECENTES).forEach(c => { if (!(ag - RECENTES[c].em < RECENTE_MS)) delete RECENTES[c]; }); }
 const DADOS = {};                       // dados completos de cada aluno já aberto (memória)
 const alunoPorChave = k => ((INICIO && INICIO.alunos) || []).find(a => a.chave === k);
 
@@ -835,6 +840,8 @@ function montarDados(raw){
   P.abas = abasDaSemana();
   P.reg = {}; Object.keys(raw.reg||{}).forEach(L => { P.reg[L] = (raw.reg[L]||[]).map(r => r.slice()); });
   P.cardio = {}; (raw.cardio||[]).forEach(r => { const s = Number(r[0]), d = txt(r[1]); if (s && d) P.cardio[s+"|"+d] = {minutos: lerPlanilha(r[4]), bpm: lerPlanilha(r[5]), recado: txt(r[6])}; });
+  limparRecentes(); guardar("t_recentes", RECENTES);
+  Object.values(RECENTES).filter(op => op.aluno === RA.chave).forEach(aplicarOp);
   Object.values(FILA).filter(op => op.aluno === RA.chave).forEach(aplicarOp);
 }
 function aplicarOp(op){
@@ -1203,7 +1210,9 @@ async function enviar(){
   const aluno = ops[0].aluno, lote = ops.filter(o => o.aluno === aluno).slice(0, 50);
   try {
     await chamar({acao: "t_lote", aluno, ops: lote.map(({v, chave, aluno, nome, ...o}) => o)});
-    lote.forEach(o => { if (FILA[o.chave] && FILA[o.chave].v === o.v) delete FILA[o.chave]; });
+    lote.forEach(o => { if (FILA[o.chave] && FILA[o.chave].v === o.v) delete FILA[o.chave];
+      if (!RECENTES[o.chave] || !(RECENTES[o.chave].v > o.v)) RECENTES[o.chave] = {...o, em: Date.now()}; });
+    limparRecentes(); guardar("t_recentes", RECENTES);
     guardar("t_fila", FILA); tentativas = 0; gravacoes++; ultimaGravacao = new Date();
     const dados = DADOS[aluno]; if (dados) guardarDadosLocais(aluno);
     mostrarStatus();
