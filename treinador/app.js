@@ -1254,6 +1254,41 @@ function mostrarStatus(estado, detalhe){
 let toastT = null;
 function aviso(t){ const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 3500); }
 
+// ---------- teclado do iPhone (vídeo do Bruno no app do aluno, 16/12/2026) ----------
+// Com o teclado aberto (e depois que ele fecha), o iPhone deixa a barra de baixo e o cronômetro soltos no meio da tela,
+// em cima das séries, e às vezes pula a tela para o fim do treino, longe do campo. Enquanto você digita, as duas barras
+// somem (voltam quando o teclado fecha; o cronômetro continua contando e apita no fim) e, se o campo sumiu da parte
+// visível, a tela volta até ele (uma vez por campo, para nunca brigar com o iPhone). Sem zoom: ver o index.html.
+// Igual no app do aluno (site/app.js): mudou aqui, mude lá.
+const ehCampo = el => !!el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && !/^(checkbox|radio|button|submit|range|file|color)$/i.test(el.type)));
+let tecladoT = null, campoVolta = null;
+function campoNaTela(el){
+  const vv = window.visualViewport;
+  if (!vv || !el || el !== document.activeElement || campoVolta === el || vv.scale > 1.01) return;
+  const r = el.getBoundingClientRect(), topo = vv.offsetTop, fim = vv.offsetTop + vv.height;
+  if (!r.height || (r.bottom > topo + 64 && r.top < fim - 8)) return;   // aparece, mesmo que em parte: não mexe
+  campoVolta = el; window.scrollBy(0, r.top - (topo + vv.height * 0.3));
+}
+document.addEventListener("focusin", e => { if (!ehCampo(e.target)) return;
+  const el = e.target; clearTimeout(tecladoT); campoVolta = null; document.body.classList.add("teclado");
+  setTimeout(() => campoNaTela(el), 600); });
+document.addEventListener("focusout", () => { clearTimeout(tecladoT);
+  tecladoT = setTimeout(() => { if (!ehCampo(document.activeElement)) document.body.classList.remove("teclado"); }, 350); });
+document.addEventListener("input", e => { if (ehCampo(e.target)) requestAnimationFrame(() => campoNaTela(e.target)); });
+if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const el = document.activeElement;
+  if (ehCampo(el)) setTimeout(() => campoNaTela(el), 150); else document.body.classList.remove("teclado"); });
+document.addEventListener("gesturestart", e => e.preventDefault());   // iPhone: sem zoom de dois dedos
+// As barras de baixo presas à parte visível da tela: depois que o teclado fecha, o iPhone (iOS 26 e o teste do 27) às vezes não
+// volta a tela visível para o lugar (visualViewport.offsetTop fica maior que zero) e as barras fixas sobem para o meio da tela.
+// Aqui elas descem o tanto que a tela ficou deslocada. Sem o defeito, o deslocamento é zero e nada muda.
+let vvDy = 0, vvRaf = 0;
+function barrasNoLugar(){ vvRaf = 0; const vv = window.visualViewport; if (!vv) return;
+  const d = Math.round(vv.offsetTop + vv.height - document.documentElement.clientHeight), dy = d > 1 ? d : 0;
+  if (dy !== vvDy){ vvDy = dy; document.documentElement.style.setProperty("--vv-dy", dy + "px"); } }
+const barras = () => { if (!vvRaf) vvRaf = requestAnimationFrame(barrasNoLugar); };
+if (window.visualViewport){ window.visualViewport.addEventListener("resize", barras); window.visualViewport.addEventListener("scroll", barras); }
+window.addEventListener("scroll", barras, {passive: true});
+
 // ---------- cronômetro de descanso ----------
 let fim = 0, tick = null, ctx = null, trava = null; const T = $("timer");
 async function manterTela(on){
