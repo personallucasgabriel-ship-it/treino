@@ -1522,6 +1522,10 @@ const ETAPAS_QUADRO = ["Novo", "Conversando", "Proposta enviada", "Mês que vem"
 const TERMO = {"Frio": "t-frio", "Morno": "t-morno", "Quente": "t-quente", "Pronto": "t-pronto"};
 const termoTag = l => l.cor && TERMO[l.cor] ? `<span class="termo ${TERMO[l.cor]}">${esc(l.cor)}${l.nota != null ? " · " + l.nota : ""}</span>` : "";
 const ABERTAS = ["Novo", "Conversando", "Proposta enviada", "Mês que vem"];
+// Lead que entrou sozinho pelo termômetro (servidor versão 31, 17/12/2026; pedido do criador). "Não é lead": amigo, família, aluno
+// ou marca que entrou sozinho; a linha fica na planilha, mas sai das listas e dos números, e o @ não entra de novo.
+const NAO_LEAD = "Não é lead";
+const entrouSozinho = l => /^Entrou sozinho/.test(l.obs || "");
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 function contatoLink(c){
   const t = txt(c), arroba = /^@?([A-Za-z0-9._]{1,30})$/.exec(t), dig = t.replace(/\D/g, "");
@@ -1530,7 +1534,7 @@ function contatoLink(c){
   return null;
 }
 function lerLeadsDe(j){
-  LEADS = {leads: j.leads, origens: j.origens, interesses: j.interesses, etapas: j.etapas, motivos: j.motivos, planilha: j.planilha, lido_em: j.lido_em, ig: j.ig || null, sugestoes: j.sugestoes || [], respostas: j.respostas || []};
+  LEADS = {leads: j.leads, origens: j.origens, interesses: j.interesses, etapas: j.etapas, motivos: j.motivos, planilha: j.planilha, lido_em: j.lido_em, ig: j.ig || null, sugestoes: j.sugestoes || [], respostas: j.respostas || [], sozinho: j.sozinho || 0};
   guardar("t_leads", LEADS);
   igMandarIgnorados();
 }
@@ -1559,7 +1563,7 @@ async function lerLeads(silencioso){
   } finally { leadsLendo = false; }
 }
 function numerosLeads(leads, ano, mes){
-  const m = `${ano}-${String(mes + 1).padStart(2, "0")}`, l = leads.filter(x => (x.data || "").slice(0, 7) === m);
+  const m = `${ano}-${String(mes + 1).padStart(2, "0")}`, l = leads.filter(x => (x.data || "").slice(0, 7) === m && x.etapa !== NAO_LEAD);
   const vendas = l.filter(x => x.etapa === "Fechou").length;
   // conversa = lead que saiu de Novo (como na aba Painel da planilha)
   const conversas = l.filter(x => x.etapa && x.etapa !== "Novo").length;
@@ -1662,7 +1666,7 @@ function telaLeads(erro){
   </div>`;
   h += `<div class="acoes"><button class="btn amarelo" type="button" id="ldNovo" aria-pressed="${!!leadForm}">+ Lead</button>${escolha("ldVista", [["lista", "Lista"], ["quadro", "Quadro"]], leadsVista)}</div><div id="ldForm"></div>`;
   h += cartaoInstagram();
-  const ignLocal = igIgnPendentes(), sug = (LEADS.sugestoes || []).filter(x => !ignLocal.includes(x.usuario));
+  const ignLocal = igIgnPendentes(), sug = LEADS.sozinho ? [] : (LEADS.sugestoes || []).filter(x => !ignLocal.includes(x.usuario));   // regra ligada: quem chega à nota já entrou sozinho
   if (sug.length) h += `<section class="secao"><header><h2>Sugestões do Instagram</h2><span class="cont">você decide</span></header><div class="lista">${sug.map(x => `<div class="lead sug"><div class="aluno"><span class="bola t-morno"></span><span class="meio"><h3>@${esc(x.usuario)}</h3><p>${esc([x.acao + " em " + ddIso(x.ultima), x.obs].filter(Boolean).join(" · "))}</p></span>
     <span class="acoes"><a class="btn" href="https://instagram.com/${esc(x.usuario)}" target="_blank" rel="noopener">Ver</a><button class="btn amarelo" type="button" data-sug="${esc(x.usuario)}" data-orig="${esc(x.origem)}">Pôr como lead</button><button class="btn" type="button" data-ign="${esc(x.usuario)}">Ignorar</button></span></div></div>`).join("")}</div></section>`;
   if (leadsVista === "quadro"){
@@ -1680,18 +1684,21 @@ function telaLeads(erro){
         ${e === "Fechou" || e === "Não fechou" ? `<p class="sub">últimos 3 meses</p>` : ""}</section>`; }).join("")}</div>
       <p class="sub">Toque num cartão para ver a história e mudar a etapa. No computador, dá para arrastar o cartão para outra coluna.</p>`;
     if (aberto) h += `<div class="lead aberto"><div class="aluno"><span class="bola ${TERMO[aberto.cor] || "info"}"></span><span class="meio"><h3>${esc(aberto.nome)}</h3><p>${esc([aberto.etapa, aberto.interesse === "Personal presencial" ? "Presencial" : aberto.interesse === "Consultoria online" ? "Online" : ""].filter(Boolean).join(" · "))}</p></span>
-      <span class="acoes">${contatoLink(aberto.contato) ? `<a class="btn" href="${esc(contatoLink(aberto.contato).url)}" target="_blank" rel="noopener">${contatoLink(aberto.contato).rot}</a>` : ""}<button class="btn amarelo" type="button" data-fechar="1">Fechar</button></span></div><div id="ldEd"></div></div>`;
+      <span class="acoes">${contatoLink(aberto.contato) ? `<a class="btn" href="${esc(contatoLink(aberto.contato).url)}" target="_blank" rel="noopener">${contatoLink(aberto.contato).rot}</a>` : ""}${entrouSozinho(aberto) && aberto.etapa === "Novo" ? `<button class="btn" type="button" data-naolead="${aberto.linha}">Não é lead</button>` : ""}<button class="btn amarelo" type="button" data-fechar="1">Fechar</button></span></div><div id="ldEd"></div></div>`;
   }
 
   const abertos = leads.filter(l => ABERTAS.includes(l.etapa));
   const chamar = abertos.filter(l => l.proximo && isoData(l.proximo) <= hoje).sort((a, b) => a.proximo.localeCompare(b.proximo));
-  const semData = abertos.filter(l => !l.proximo);
+  const sozinhos = abertos.filter(l => l.etapa === "Novo" && !l.proximo && entrouSozinho(l)).sort((a, b) => (b.data || "").localeCompare(a.data || "") || (b.nota || 0) - (a.nota || 0));
+  const semData = abertos.filter(l => !l.proximo && !sozinhos.includes(l));
   const depois = abertos.filter(l => l.proximo && isoData(l.proximo) > hoje).sort((a, b) => a.proximo.localeCompare(b.proximo));
-  const linha = (l, frase, nivel) => { const c = contatoLink(l.contato), aberto = leadAberto === l.linha;
-    return `<div class="lead${aberto ? " aberto" : ""}"><div class="aluno"><span class="bola ${nivel}"></span><span class="meio"><h3>${esc(l.nome)}</h3><p>${termoTag(l)}${termoTag(l) ? " " : ""}${esc([l.etapa || "Sem etapa", l.interesse === "Personal presencial" ? "Presencial" : l.interesse === "Consultoria online" ? "Online" : "", frase].filter(Boolean).join(" · "))}</p></span>
-      <span class="acoes">${c ? `<a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">${c.rot}</a>` : ""}<button class="btn${aberto ? " amarelo" : ""}" type="button" data-lead="${l.linha}">${aberto ? "Cancelar" : "Atualizar"}</button></span></div>
+  const linha = (l, frase, nivel, naoLead) => { const c = contatoLink(l.contato), aberto = leadAberto === l.linha;
+    return `<div class="lead${naoLead ? " sug" : ""}${aberto ? " aberto" : ""}"><div class="aluno"><span class="bola ${nivel}"></span><span class="meio"><h3>${esc(l.nome)}</h3><p>${termoTag(l)}${termoTag(l) ? " " : ""}${esc([l.etapa || "Sem etapa", l.interesse === "Personal presencial" ? "Presencial" : l.interesse === "Consultoria online" ? "Online" : "", frase].filter(Boolean).join(" · "))}</p></span>
+      <span class="acoes">${c ? `<a class="btn" href="${esc(c.url)}" target="_blank" rel="noopener">${c.rot}</a>` : ""}${naoLead ? `<button class="btn" type="button" data-naolead="${l.linha}">Não é lead</button>` : ""}<button class="btn${aberto ? " amarelo" : ""}" type="button" data-lead="${l.linha}">${aberto ? "Cancelar" : "Atualizar"}</button></span></div>
       ${aberto ? `<div id="ldEd"></div>` : ""}</div>`; };
   if (leadsVista === "lista"){
+  if (sozinhos.length) h += `<section class="secao"><header><h2>Entraram sozinhos</h2><span class="cont">pelo termômetro</span></header><div class="lista">${sozinhos.map(l => linha(l, `entrou em ${ddIso(l.data)}${l.ultima ? `, última ação ${ddIso(l.ultima)}` : ""}`, "aviso", true)).join("")}</div>
+    <p class="sub">Chegaram a ${LEADS.sozinho || "certa"} pontos no termômetro e entraram como Novo. Amigo, família, aluno ou marca: toque em Não é lead e a pessoa não volta. Os outros: Atualizar, com a data do próximo contato.</p></section>`;
   h += `<section class="secao"><header><h2>Chamar hoje</h2><span class="cont">${plural(chamar.length, "lead")}</span></header>`;
   h += chamar.length ? `<div class="lista">${chamar.map(l => { const n = dias(isoData(l.proximo), hoje); return linha(l, n ? `atrasado ${plural(n, "dia")} (era ${ddIso(l.proximo)})` : "hoje", n ? "atencao" : "aviso"); }).join("")}</div>` : `<p class="vazio">Ninguém para chamar hoje.</p>`;
   h += `</section>`;
@@ -1703,7 +1710,7 @@ function telaLeads(erro){
 
   // de onde vêm (este ano), como no painel
   const anoTxt = String(ano), porOrigem = {};
-  leads.filter(l => (l.data || "").startsWith(anoTxt)).forEach(l => { const o = l.origem || "Sem origem"; const g = porOrigem[o] = porOrigem[o] || {leads: 0, vendas: 0}; g.leads++; if (l.etapa === "Fechou") g.vendas++; });
+  leads.filter(l => (l.data || "").startsWith(anoTxt) && l.etapa !== NAO_LEAD).forEach(l => { const o = l.origem || "Sem origem"; const g = porOrigem[o] = porOrigem[o] || {leads: 0, vendas: 0}; g.leads++; if (l.etapa === "Fechou") g.vendas++; });
   const orig = Object.entries(porOrigem).sort((a, b) => b[1].vendas - a[1].vendas || b[1].leads - a[1].leads);
   if (orig.length) h += `<section class="secao"><header><h2>De onde vêm</h2><span class="cont">${anoTxt}</span></header><div class="card"><table class="tab-leads"><thead><tr><th>Origem</th><th>Leads</th><th>Vendas</th><th>Conversão</th></tr></thead><tbody>${orig.map(([o, g]) => `<tr><td>${esc(o)}</td><td>${g.leads}</td><td>${g.vendas}</td><td>${Math.round(g.vendas / g.leads * 100)}%</td></tr>`).join("")}</tbody></table></div></section>`;
   const quando = LEADS.lido_em ? new Date(LEADS.lido_em) : null;
@@ -1715,6 +1722,7 @@ function telaLeads(erro){
   document.querySelectorAll("[data-lead]").forEach(b => b.onclick = () => { const n = Number(b.dataset.lead); leadAberto = leadAberto === n ? 0 : n; leadEtapaNova = ""; leadForm = false; leadFeito = null; telaLeads();
     if (leadAberto && leadsVista === "quadro" && $("ldEd")) $("ldEd").scrollIntoView({behavior: "smooth", block: "start"}); });
   document.querySelectorAll("[data-fechar]").forEach(b => b.onclick = () => { leadAberto = 0; telaLeads(); });
+  document.querySelectorAll("[data-naolead]").forEach(b => b.onclick = () => naoELead(b));
   ligarEscolha("ldVista", v => { leadsVista = v; guardar("t_leads_vista", v); leadAberto = 0; telaLeads(); });
   ligarQuadro(); ligarInstagram(); ligarRespostas();
   document.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => { leadForm = {contato: "@" + b.dataset.sug, origem: b.dataset.orig}; leadAberto = 0; leadFeito = null; telaLeads(); if ($("lnNome")) $("lnNome").focus(); });
@@ -1724,6 +1732,19 @@ function telaLeads(erro){
   if (leadForm) formLead();
   if (leadAberto) editarLead((LEADS.leads || []).find(l => l.linha === leadAberto), leadEtapaNova);
   if (!quando || Date.now() - quando > 5 * 60e3) lerLeads(true);
+}
+
+// "Não é lead" (servidor versão 31): um toque tira da lista quem entrou sozinho pelo termômetro e é amigo, família, aluno ou marca.
+// Fica fora da telaLeads porque lá "chamar" é a lista "Chamar hoje".
+async function naoELead(b){
+  const l = (LEADS.leads || []).find(x => x.linha === Number(b.dataset.naolead)); if (!l || leadEnviando) return;
+  leadEnviando = true; b.disabled = true; b.textContent = "Salvando…";
+  try {
+    lerLeadsDe(await chamar({acao: "t_lead_mudar", linha: l.linha, nome: l.nome, m: {etapa: NAO_LEAD, proximo: ""}}, 60000));
+    leadAberto = 0; leadFeito = {nome: l.nome, texto: `${l.nome} saiu dos leads e não entra de novo. Se mudar de ideia: planilha Leads, coluna Etapa.`};
+    telaLeads(); window.scrollTo({top: 0});
+  } catch(e){ b.disabled = false; b.textContent = "Não é lead"; aviso(e.servidor ? (/etapa desconhecida/i.test(e.message) ? "O servidor ainda é a versão antiga: cole o código novo (Ligar o app do treinador)." : e.message) : "Sem internet: nada foi salvo."); }
+  finally { leadEnviando = false; }
 }
 
 // Arrastar no computador (no celular é tocar e escolher a etapa): soltar numa coluna abre o cartão já com a etapa nova.
@@ -1745,7 +1766,7 @@ function cartaoInstagram(){
   const quando = ig.lido_em ? new Date(ig.lido_em) : null, u = ig.ultimo;
   let h = `<div class="card ig"><div class="ig-topo"><h3>📷 Instagram automático</h3><span class="termo ${ig.ligado ? "t-ok" : "t-frio"}">${ig.ligado ? "ligado" : "desligado"}</span></div>`;
   if (ig.ligado){
-    h += `<p class="sub">${ig.usuario ? `Conta @${esc(ig.usuario)}. ` : ""}${ig.ritmo === "vivo" ? "Das 7h às 23h eu leio as DMs e as respostas de story de 5 em 5 minutos e os comentários de hora em hora, e anoto no termômetro." : "Todo dia às 7h eu leio os comentários, as DMs e as respostas de story e anoto no termômetro."} Quem ainda não é lead aparece em Sugestões: você decide.${quando ? ` Última leitura: ${dd(quando)} às ${String(quando.getHours()).padStart(2, "0")}:${String(quando.getMinutes()).padStart(2, "0")}${u ? ` (${plural(u.interacoes || 0, "ação", "ações")}, ${plural(u.leads_novos || 0, "sugestão de lead", "sugestões de lead")})` : ""}.` : ""}</p>`;
+    h += `<p class="sub">${ig.usuario ? `Conta @${esc(ig.usuario)}. ` : ""}${ig.ritmo === "vivo" ? "Das 7h às 23h eu leio as DMs e as respostas de story de 5 em 5 minutos e os comentários de hora em hora, e anoto no termômetro." : "Todo dia às 7h eu leio os comentários, as DMs e as respostas de story e anoto no termômetro."} ${LEADS.sozinho ? `Quem chega a ${LEADS.sozinho} pontos no termômetro entra sozinho como lead (o número fica na aba Interações da planilha).` : "Quem ainda não é lead aparece em Sugestões: você decide."}${quando ? ` Última leitura: ${dd(quando)} às ${String(quando.getHours()).padStart(2, "0")}:${String(quando.getMinutes()).padStart(2, "0")}${u ? ` (${plural(u.interacoes || 0, "ação", "ações")}, ${LEADS.sozinho ? plural(u.leads_sozinhos || 0, "lead novo", "leads novos") : plural(u.leads_novos || 0, "sugestão de lead", "sugestões de lead")})` : ""}.` : ""}</p>`;
     if (ig.erro) h += `<p class="sub erro">O Instagram respondeu: ${esc(ig.erro)}. Se falar de chave ou "token", gere uma chave nova e troque aqui.</p>`;
     if (!ig.despertador) h += `<p class="sub erro">O despertador ${ig.ritmo === "vivo" ? "do Instagram" : "das 7h"} não está ligado: troque a chave (cole a mesma) para ligar de novo.</p>`;
     h += `<div class="acoes"><button class="btn amarelo" type="button" id="igAgora">Ler agora</button><button class="btn" type="button" id="igTrocar">${igAberto ? "Cancelar" : "Trocar a chave"}</button><button class="btn" type="button" id="igDesl">Desligar</button></div>`;
@@ -1770,7 +1791,7 @@ function ligarInstagram(){
   };
   if ($("igOk")) $("igOk").onclick = () => { const t = ($("igChave").value || "").replace(/\s+/g, ""); if (t.length < 50){ $("igMsg").textContent = /^\d+$/.test(t) ? "Esse é o número da conta: ele vai no campo de baixo. Em cima vai o código comprido do Gerar token." : "Cole o código inteiro (ele é bem comprido)."; return; }
     enviar({acao: "t_ig_chave", token: t, conta: ($("igConta").value || "").replace(/\D/g, "")}, "Conferindo com o Instagram…", f => ({texto: `Instagram ligado${f.usuario ? ` (@${f.usuario})` : ""}. A leitura automática já começa; para ver agora, toque em Ler agora.`})); };
-  if ($("igAgora")) $("igAgora").onclick = () => enviar({acao: "t_ig_agora"}, "Lendo o Instagram… (pode levar 1 minuto)", f => ({texto: f.ig === "lido" ? `Li o Instagram: ${plural(f.interacoes || 0, "ação nova", "ações novas")}, ${plural(f.leads_novos || 0, "sugestão de lead nova", "sugestões de lead novas")}.${f.erro ? ` Aviso: ${f.erro}` : ""}` : "O Instagram não está ligado."}));
+  if ($("igAgora")) $("igAgora").onclick = () => enviar({acao: "t_ig_agora"}, "Lendo o Instagram… (pode levar 1 minuto)", f => ({texto: f.ig === "lido" ? `Li o Instagram: ${plural(f.interacoes || 0, "ação nova", "ações novas")}, ${LEADS && LEADS.sozinho ? plural(f.leads_sozinhos || 0, "lead novo que entrou sozinho", "leads novos que entraram sozinhos") : plural(f.leads_novos || 0, "sugestão de lead nova", "sugestões de lead novas")}.${f.erro ? ` Aviso: ${f.erro}` : ""}` : "O Instagram não está ligado."}));
   if ($("igDesl")) $("igDesl").onclick = () => { if (confirm("Desligar o Instagram automático? A chave sai do servidor e a leitura automática para. O que já foi anotado continua.")) enviar({acao: "t_ig_desligar"}, "Desligando…", () => ({texto: "Instagram automático desligado."})); };
 }
 
@@ -1833,7 +1854,7 @@ function editarLead(l, etapaNova){
     ${l.obs && !(l.hist) ? `<p class="sub">Observações: ${esc(l.obs)}</p>` : ""}
     <p class="sub" id="leMsg">${etapaNova && etapaNova !== l.etapa ? `Mudando de ${esc(l.etapa)} para ${esc(etapaNova)}: confira e salve.` : ""}</p>
     <div class="acoes"><button class="btn amarelo" type="button" id="leOk">Salvar na planilha</button></div></div>`;
-  ligarEscolha("leEtapa", v => { $("leMotRot").hidden = v !== "Não fechou"; if (v === "Fechou" || v === "Não fechou") $("leProx").value = ""; });
+  ligarEscolha("leEtapa", v => { $("leMotRot").hidden = v !== "Não fechou"; if (v === "Fechou" || v === "Não fechou" || v === NAO_LEAD) $("leProx").value = ""; });
   if ($("leInt")) ligarEscolha("leInt");
   ligarDatas("leProx");
   $("leOk").onclick = async () => {
