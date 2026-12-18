@@ -1283,7 +1283,10 @@ document.addEventListener("gesturestart", e => e.preventDefault());   // iPhone:
 // Aqui elas descem o tanto que a tela ficou deslocada. Sem o defeito, o deslocamento é zero e nada muda.
 let vvDy = 0, vvRaf = 0;
 function barrasNoLugar(){ vvRaf = 0; const vv = window.visualViewport; if (!vv) return;
-  const d = Math.round(vv.offsetTop + vv.height - document.documentElement.clientHeight), dy = d > 1 ? d : 0;
+  // só desce quando a tela visível ficou mesmo deslocada (offsetTop > 0), e nunca mais que esse deslocamento: no app
+  // instalado do iPhone a conta sozinha dava um número positivo com a tela parada e empurrava a barra para fora (print de 18/12/2026)
+  const off = Math.round(vv.offsetTop), d = Math.round(vv.offsetTop + vv.height - document.documentElement.clientHeight),
+        dy = off > 1 && d > 1 ? Math.min(d, off) : 0;
   if (dy !== vvDy){ vvDy = dy; document.documentElement.style.setProperty("--vv-dy", dy + "px"); } }
 const barras = () => { if (!vvRaf) vvRaf = requestAnimationFrame(barrasNoLugar); };
 if (window.visualViewport){ window.visualViewport.addEventListener("resize", barras); window.visualViewport.addEventListener("scroll", barras); }
