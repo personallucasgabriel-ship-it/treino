@@ -818,20 +818,24 @@ document.addEventListener("focusin", e => { if (!ehCampo(e.target)) return;
   const el = e.target; clearTimeout(tecladoT); campoVolta = null; document.body.classList.add("teclado");
   setTimeout(() => campoNaTela(el), 600); });
 document.addEventListener("focusout", () => { clearTimeout(tecladoT);
-  tecladoT = setTimeout(() => { if (!ehCampo(document.activeElement)) document.body.classList.remove("teclado"); }, 350); });
-document.addEventListener("input", e => { if (ehCampo(e.target)) requestAnimationFrame(() => campoNaTela(e.target)); });
+  tecladoT = setTimeout(() => { if (!ehCampo(document.activeElement)){ document.body.classList.remove("teclado"); barras(); } }, 350); });
+// (vídeo de 18/12/2026) o app não rola mais a cada número digitado nem quando o teclado muda de tamanho: só o iPhone rola,
+// senão os dois rolavam juntos e a tela ia e voltava
 if (window.visualViewport) window.visualViewport.addEventListener("resize", () => { const el = document.activeElement;
-  if (ehCampo(el)) setTimeout(() => campoNaTela(el), 150); else document.body.classList.remove("teclado"); });
+  if (!ehCampo(el)){ document.body.classList.remove("teclado"); barras(); } });
 document.addEventListener("gesturestart", e => e.preventDefault());   // iPhone: sem zoom de dois dedos
 // As barras de baixo presas à parte visível da tela: depois que o teclado fecha, o iPhone (iOS 26 e o teste do 27) às vezes não
 // volta a tela visível para o lugar (visualViewport.offsetTop fica maior que zero) e as barras fixas sobem para o meio da tela.
 // Aqui elas descem o tanto que a tela ficou deslocada. Sem o defeito, o deslocamento é zero e nada muda.
 let vvDy = 0, vvRaf = 0;
 function barrasNoLugar(){ vvRaf = 0; const vv = window.visualViewport; if (!vv) return;
-  // só desce quando a tela visível ficou mesmo deslocada (offsetTop > 0), e nunca mais que esse deslocamento: no app
-  // instalado do iPhone a conta sozinha dava um número positivo com a tela parada e empurrava a barra para fora (print de 18/12/2026)
-  const off = Math.round(vv.offsetTop), d = Math.round(vv.offsetTop + vv.height - document.documentElement.clientHeight),
-        dy = off > 1 && d > 1 ? Math.min(d, off) : 0;
+  // (vídeo de 18/12/2026) em vez de adivinhar pelo tamanho da tela, mede onde a barra está de verdade e leva o pé dela até o pé
+  // da parte visível. Serve para os dois defeitos do iPhone: tela que fica "encolhida" depois que o teclado fecha (barra no meio)
+  // e conta que dava deslocamento com a tela parada (barra para fora, print de 18/12/2026).
+  const bar = [...document.querySelectorAll(".baixo, .timer")].find(x => x.getClientRects().length);
+  if (!bar) return;
+  const pe = bar.getBoundingClientRect().bottom - vvDy, alvo = vv.offsetTop + vv.height;
+  let dy = Math.round(alvo - pe); if (Math.abs(dy) < 2) dy = 0;
   if (dy !== vvDy){ vvDy = dy; document.documentElement.style.setProperty("--vv-dy", dy + "px"); } }
 const barras = () => { if (!vvRaf) vvRaf = requestAnimationFrame(barrasNoLugar); };
 if (window.visualViewport){ window.visualViewport.addEventListener("resize", barras); window.visualViewport.addEventListener("scroll", barras); }
